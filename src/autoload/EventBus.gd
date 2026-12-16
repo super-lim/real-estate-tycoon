@@ -14,3 +14,5 @@ signal state_changed
 signal game_event(event: Dictionary)
 ## 짧은 알림. kind: "info" | "success" | "error"
 signal toast(text: String, kind: String)
+## 부재 중 결과 요약 (불러오기 직후). GameService.offline_report 와 같은 형식
+signal offline_report(report: Dictionary)

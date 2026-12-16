@@ -1,5 +1,6 @@
 extends SceneTree
 ## 통합 테스트: 실제 UI 버튼으로 매입 → 건설 → 준공 → 저장 → 재시작(불러오기) 흐름 검증.
+## 4단계: 부재 중 결과 팝업 → 일괄 수령, 패널에서 임대료 받기·업그레이드, 말풍선, 하단 일괄 수령 버튼.
 ## 실행: godot --headless --path . -s tests/integration/gameplay_test.gd -- --save-slot=test_gameplay
 
 var city
@@ -78,7 +79,66 @@ func _run() -> void:
 	root.get_node("GameClock").dev_advance(3600)  # 앱이 꺼져 있던 1시간
 	_check(gs.reload_from_disk(), "reload after offline hour")
 	var mf = gs.state.get_lot("OLD-01").building
-	_check(not mf.is_busy() and mf.rent_settled_at == mf.job_ends_at, "completed offline, rent clock = completion time")
+	_check(not mf.is_busy() and mf.rent_buffer > 0, "completed offline and earned rent (%d)" % mf.rent_buffer)
+
+	# 7-2) 부재 중 결과 팝업 → 모두 받기
+	await _frames(3)
+	var rep: Dictionary = gs.offline_report
+	_check(_find_label(root, "다시 오신 것을 환영합니다") != null, "offline popup shown")
+	_check(not rep.is_empty() and int(rep.completed) == 1, "report counts offline completion")
+	_check(not rep.is_empty() and int(rep.rent_gained) > 0, "report shows rent gained (%s)" % str(rep.get("rent_gained")))
+	var cash_before: int = gs.state.cash
+	var collectable: int = gs.uncollected()
+	var take := _find_button(root, "모두 받기")
+	_check(take != null, "popup has collect-all button")
+	if take:
+		await _click(take.get_global_rect().get_center())
+	# 클릭 사이에도 실제 시간이 흘러 몇 원 더 쌓일 수 있다 → 이상(>=)으로 비교
+	_check(gs.state.cash >= cash_before + collectable and gs.uncollected() <= 2, "popup collect adds ≥ ₩%d to cash" % collectable)
+	_check(_find_label(root, "다시 오신 것을 환영합니다") == null, "popup closed after collecting")
+
+	# 7-3) 운영 중 건물: 10분 뒤 패널에서 임대료 받기
+	gs.dev_advance(600)
+	await _frames(3)
+	city.update_rent_bubbles()
+	_check(city.lots["OLD-02"].rent_bubble_text().begins_with("₩"), "rent bubble above shop (%s)" % city.lots["OLD-02"].rent_bubble_text())
+	await _click(_screen_of("OLD-02"))
+	var shop = gs.state.get_lot("OLD-02").building
+	var buf: int = shop.rent_buffer
+	var collect := _find_button(root, "임대료 받기")
+	_check(collect != null and not collect.disabled and buf > 0, "collect button enabled (buffer %d)" % buf)
+	cash_before = gs.state.cash
+	if collect:
+		await _click(collect.get_global_rect().get_center())
+	_check(gs.state.cash >= cash_before + buf and shop.rent_buffer <= 1, "collected shop rent via panel")
+
+	# 7-4) 업그레이드 → 비계 → 완료 후 Lv.2
+	var up := _find_button(root, "업그레이드")
+	_check(up != null and not up.disabled, "upgrade button enabled")
+	cash_before = gs.state.cash
+	if up:
+		await _click(up.get_global_rect().get_center())
+	_check(shop.is_upgrading() and gs.state.cash == cash_before - 2100, "upgrade started, ₩2,100 paid")
+	await _frames(2)
+	_check(city.lots["OLD-02"].is_upgrading(), "scaffold shown during upgrade")
+	_check(_find_label(root, "Lv.2 업그레이드 중") != null, "panel shows upgrade progress")
+	gs.dev_advance(16)
+	await _frames(3)
+	_check(shop.level == 2 and not shop.is_busy(), "upgrade completed to Lv.2")
+	_check(not city.lots["OLD-02"].is_under_construction(), "scaffold removed after upgrade")
+	_check(_find_label(root, "소형 상가  Lv.2") != null, "panel shows Lv.2")
+
+	# 7-5) 상단 바 순수익, 하단 일괄 수령 버튼
+	_check(_find_label(root, "/ 시간") != null, "top bar shows net income per hour")
+	gs.dev_advance(600)
+	await _frames(3)
+	var all_btn := _find_button(root, "임대료 모두 받기")
+	_check(all_btn != null, "collect-all button visible when rent is waiting")
+	if all_btn:
+		await _click(all_btn.get_global_rect().get_center())
+	_check(gs.uncollected() <= 2, "collect-all empties every buffer")
+	await _frames(2)
+	_check(_find_button(root, "임대료 모두 받기") == null, "collect-all hidden when nothing to collect")
 
 	# 8) 백업 복구: 본 파일 손상 시 .bak 사용
 	var f := FileAccess.open(save.path(), FileAccess.WRITE)

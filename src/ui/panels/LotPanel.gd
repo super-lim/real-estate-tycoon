@@ -4,16 +4,25 @@ extends PanelContainer
 ##  - 미보유: 필지 정보 + [매입하기]
 ##  - 보유·빈 땅: 건축 가능한 건물 카드 (비용·기간·예상 순임대·회수 시간) + [건설 시작]
 ##  - 공사 중: 진행 바 + 남은 시간
-##  - 운영 중: 건물 정보 (임대 수령·업그레이드는 4단계)
+##  - 운영 중: 미수령 임대료(실시간) + [임대료 받기], 수익 정보, 업그레이드 카드 / 업그레이드 진행
 ## 버튼이 비활성일 때는 항상 사유를 표시한다.
 
 const RISK_LABELS := {"low": "낮음", "medium": "보통", "high": "높음"}
 const WIDTH := 340
+## 업그레이드 레벨에서 생기는 외관 변화 (building_visuals.json rules 키 → 설명)
+const VISUAL_RULE_TEXT := {
+	"premium_facade_level": "고급 외벽", "rooftop_level": "옥상 설비", "canopy_level": "캐노피·야간 조명",
+	"setback_level": "상층부 셋백", "crown_level": "시그니처 루프",
+}
 
 var lot_id := ""
 var _content: VBoxContainer
 var _progress: ProgressBar
 var _remaining: Label
+var _rent_amount: Label
+var _rent_bar: ProgressBar
+var _rent_note: Label
+var _collect_btn: Button
 
 
 func _ready() -> void:
@@ -41,6 +50,8 @@ func show_lot(id: String) -> void:
 	visible = not lot.is_empty()
 	_progress = null
 	_remaining = null
+	_rent_amount = null
+	_collect_btn = null
 	for c in _content.get_children():
 		_content.remove_child(c)
 		c.queue_free()
@@ -54,19 +65,23 @@ func show_lot(id: String) -> void:
 		_section_buy(lot)
 	elif ls.building == null:
 		_section_build_options(lot)
-	elif ls.building.is_busy():
+	elif ls.building.is_constructing():
 		_section_construction(ls.building)
 	else:
 		_section_operating(lot, ls.building)
 
 
 func _process(_delta: float) -> void:
-	if _progress == null or not visible:
+	if not visible:
 		return
 	var ls: LotState = GameService.state.get_lot(lot_id)
-	if ls == null or ls.building == null or not ls.building.is_busy():
+	if ls == null or ls.building == null:
 		return
 	var b := ls.building
+	if _rent_amount != null:
+		_update_rent(DataRegistry.data.get_lot(lot_id), b)
+	if _progress == null or not b.is_busy():
+		return
 	var now := GameClock.now_precise()
 	var total := maxf(float(b.job_ends_at - b.job_started_at), 1.0)
 	_progress.value = clampf((now - b.job_started_at) / total * 100.0, 0.0, 100.0)
@@ -85,7 +100,7 @@ func _header(lot: Dictionary, ls: LotState) -> void:
 	if ls != null:
 		status = "보유 중"
 		if ls.building != null:
-			status = "공사 중" if ls.building.is_busy() else "운영 중"
+			status = "공사 중" if ls.building.is_constructing() else ("업그레이드 중" if ls.building.is_upgrading() else "운영 중")
 	_caption("%s · %s" % [district.get("name", ""), status])
 
 
@@ -157,15 +172,134 @@ func _section_operating(lot: Dictionary, b: BuildingState) -> void:
 	var data: GameData = DataRegistry.data
 	var def := data.get_building(b.building_type)
 	var t := Label.new()
-	t.text = "%s  Lv.%d" % [def.get("name", ""), b.level]
+	t.text = "%s  Lv.%d / %d" % [def.get("name", ""), b.level, UpgradeMath.max_level(data, lot)]
 	t.theme_type_variation = "StatValue"
 	_content.add_child(t)
+	_rent_card(lot, b)
 	var grid := _grid()
-	_row(grid, "예상 순임대", "₩ %s / 시간" % Format.thousands(int(RentMath.net_per_hour(data, lot, b.building_type, b.level))), "PositiveLabel")
-	_row(grid, "입주율(예상)", "%d%%" % roundi(RentMath.occupancy(data, lot) * 100.0))
+	var gross := RentMath.gross_per_hour(data, lot, b.building_type, b.level)
+	var maint := RentMath.maintenance_per_hour(data, b.building_type, b.level)
+	_row(grid, "순임대", "₩ %s / 시간" % Format.thousands(int(gross - maint)), "PositiveLabel")
+	_row(grid, "임대료 − 유지비", "%s − %s" % [Format.thousands(int(gross)), Format.thousands(int(maint))])
+	_row(grid, "입주율", "%d%%" % roundi(RentMath.occupancy(data, lot) * 100.0))
 	_row(grid, "누적 투자", "₩ " + Format.thousands(b.invested_total))
-	_row(grid, "준공", Time.get_datetime_string_from_unix_time(b.job_ends_at + _tz_offset(), true))
-	_caption("임대수익 수령과 업그레이드는 다음 업데이트(4단계)에서 추가됩니다.")
+	_row(grid, "건물 가치", "₩ " + Format.thousands(Progression.building_value(data, b)))
+	_content.add_child(HSeparator.new())
+	if b.is_upgrading():
+		_section_upgrading(b)
+	elif b.level >= UpgradeMath.max_level(data, lot):
+		_caption("최고 레벨에 도달했습니다. 더 큰 수익은 더 큰 필지와 상위 건물에서 나옵니다.")
+	else:
+		_upgrade_card(lot, b)
+
+
+## 미수령 임대료 카드: 금액·보관 한도 바는 _process 에서 실시간 갱신
+func _rent_card(lot: Dictionary, b: BuildingState) -> void:
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Card"
+	_content.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+	var cap_l := Label.new()
+	cap_l.text = "미수령 임대료"
+	cap_l.theme_type_variation = "CaptionLabel"
+	box.add_child(cap_l)
+	_rent_amount = Label.new()
+	_rent_amount.theme_type_variation = "MoneyLabel"
+	_rent_amount.add_theme_font_size_override("font_size", 22)
+	box.add_child(_rent_amount)
+	_rent_bar = ProgressBar.new()
+	_rent_bar.custom_minimum_size.y = 8
+	_rent_bar.show_percentage = false
+	box.add_child(_rent_bar)
+	_rent_note = Label.new()
+	_rent_note.theme_type_variation = "CaptionLabel"
+	_rent_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_rent_note)
+	_collect_btn = Button.new()
+	_collect_btn.text = "임대료 받기"
+	_collect_btn.theme_type_variation = "PrimaryButton"
+	_collect_btn.custom_minimum_size.y = UiTokens.TOUCH_MIN
+	box.add_child(_collect_btn)
+	var id := lot_id
+	_collect_btn.pressed.connect(func() -> void:
+		var r := GameService.execute({"type": "collect_rent", "lot_id": id})
+		if not r.ok:
+			EventBus.toast.emit(r.message(), "error"))
+	_update_rent(lot, b)
+
+
+func _update_rent(lot: Dictionary, b: BuildingState) -> void:
+	var data: GameData = DataRegistry.data
+	var cap := Settlement.buffer_cap(data, lot, b)
+	var buf := b.rent_buffer
+	_rent_amount.text = "₩ " + Format.thousands(buf)
+	_rent_bar.max_value = maxi(cap, 1)
+	_rent_bar.value = buf
+	var hours := Settlement.cap_hours(data)
+	if cap > 0 and buf >= cap:
+		_rent_note.text = "보관 한도(%d시간분)가 가득 찼습니다. 받아야 다시 쌓입니다." % hours
+		_rent_note.theme_type_variation = "ErrorLabel"
+	else:
+		_rent_note.text = "보관 한도 ₩%s (%d시간분)" % [Format.thousands(cap), hours]
+		_rent_note.theme_type_variation = "CaptionLabel"
+	_collect_btn.disabled = buf <= 0
+
+
+func _upgrade_card(lot: Dictionary, b: BuildingState) -> void:
+	var data: GameData = DataRegistry.data
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Card"
+	_content.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+	var name_l := Label.new()
+	name_l.text = "업그레이드  Lv.%d → Lv.%d" % [b.level, b.level + 1]
+	name_l.theme_type_variation = "StatValue"
+	box.add_child(name_l)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	box.add_child(grid)
+	var cost := UpgradeMath.cost(data, b.building_type, b.level)
+	var gain := UpgradeMath.net_gain_per_hour(data, lot, b.building_type, b.level)
+	_row(grid, "비용", "₩ " + Format.thousands(cost), "MoneyLabel")
+	_row(grid, "기간", Format.duration(UpgradeMath.time_sec(data, b.building_type, b.level)))
+	_row(grid, "순임대 증가", "+₩ %s / 시간" % Format.thousands(int(gain)), "PositiveLabel")
+	_row(grid, "비용 회수", "약 %.1f시간" % (cost / gain) if gain > 0.0 else "—")
+	_row(grid, "외관 변화", visual_change_text(data, b.building_type, b.level + 1))
+	_action_button("업그레이드  ₩%s" % Format.thousands(cost), {"type": "start_upgrade", "lot_id": lot.id}, box)
+
+
+func _section_upgrading(b: BuildingState) -> void:
+	var t := Label.new()
+	t.text = "Lv.%d 업그레이드 중" % (b.level + 1)
+	t.theme_type_variation = "StatValue"
+	_content.add_child(t)
+	_progress = ProgressBar.new()
+	_progress.custom_minimum_size.y = 22
+	_progress.show_percentage = true
+	_content.add_child(_progress)
+	_remaining = Label.new()
+	_content.add_child(_remaining)
+	_caption("업그레이드 중에도 현재 레벨의 임대료는 계속 들어옵니다.")
+	_process(0.0)
+
+
+## 다음 레벨에서 바뀌는 외관 설명 (층수 + 새 장식)
+static func visual_change_text(data: GameData, building_id: String, next_level: int) -> String:
+	var parts := PackedStringArray()
+	var floors: Array = data.get_visual(building_id).get("floors", [])
+	if next_level >= 2 and next_level <= floors.size():
+		var diff := int(floors[next_level - 1]) - int(floors[next_level - 2])
+		if diff > 0:
+			parts.append("%d층 → %d층" % [int(floors[next_level - 2]), int(floors[next_level - 1])])
+	for key in VISUAL_RULE_TEXT:
+		if int(data.visual_rules.get(key, 0)) == next_level:
+			parts.append(VISUAL_RULE_TEXT[key])
+	return ", ".join(parts) if not parts.is_empty() else "외벽 디테일"
 
 
 # --- 도우미 ---
@@ -227,6 +361,3 @@ func _row(grid: GridContainer, label: String, value: String, variation: String =
 		v.theme_type_variation = variation
 	grid.add_child(v)
 
-
-static func _tz_offset() -> int:
-	return int(Time.get_time_zone_from_system().get("bias", 0)) * 60

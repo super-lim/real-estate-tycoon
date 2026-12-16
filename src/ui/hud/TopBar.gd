@@ -1,11 +1,16 @@
 class_name TopBar
 extends PanelContainer
-## 상단 자산 바: 회사 등급 · 현금 · 총자산 · 건설 슬롯.
+## 상단 자산 바: 회사 등급 · 현금 · 총자산 · 시간당 순수익 · 건설 슬롯.
+## 총자산에는 계속 쌓이는 미수령 임대료가 포함되므로 1초마다 갱신한다.
+
+const REFRESH_SEC := 1.0
 
 var _grade: Label
 var _cash: Label
 var _assets: Label
+var _income: Label
 var _jobs: Label
+var _timer := 0.0
 
 
 func _ready() -> void:
@@ -16,6 +21,7 @@ func _ready() -> void:
 	_grade = _stat(row, "회사 등급", "StatValue")
 	_cash = _stat(row, "현금", "MoneyLabel")
 	_assets = _stat(row, "총자산", "StatValue")
+	_income = _stat(row, "순수익", "PositiveLabel")
 	_jobs = _stat(row, "건설 슬롯", "StatValue")
 	EventBus.state_changed.connect(refresh)
 	refresh()
@@ -41,4 +47,12 @@ func refresh() -> void:
 	_grade.text = str(Progression.grade_info(d, s.company_grade).get("name", ""))
 	_cash.text = "₩ " + Format.thousands(s.cash)
 	_assets.text = "₩ " + Format.money_short(GameService.total_assets())
+	_income.text = "₩ %s / 시간" % Format.money_short(GameService.net_per_hour())
 	_jobs.text = "%d / %d" % [s.active_jobs(), int(d.economy.get("max_concurrent_jobs", 1))]
+
+
+func _process(delta: float) -> void:
+	_timer -= delta
+	if _timer <= 0.0:
+		_timer = REFRESH_SEC
+		refresh()

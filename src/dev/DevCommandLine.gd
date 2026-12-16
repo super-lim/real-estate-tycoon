@@ -4,7 +4,8 @@ extends Node
 ##   --save-slot=이름              저장 슬롯 (SaveService 가 처리)
 ##   --newgame                     저장 삭제 후 새 게임
 ##   --cash=N                      현금 설정
-##   --do=buy:LOT,build:LOT:type,advance:SEC,...   실제 게임 커맨드를 순서대로 실행
+##   --do=buy:LOT,build:LOT:type,upgrade:LOT,collect:LOT,collectall,advance:SEC,away:SEC,...
+##                                 실제 게임 커맨드를 순서대로 실행 (away = 저장 후 SEC초 뒤 재접속 → 부재 중 팝업)
 ##   --tod=day|evening|night       시간대
 ##   --quality=low|medium|high     그래픽 품질
 ##   --cam=yaw,pitch,distance[,x,z]
@@ -44,8 +45,16 @@ func _run() -> void:
 					r = GameService.execute({"type": "buy_lot", "lot_id": p[1]})
 				"build":
 					r = GameService.execute({"type": "start_construction", "lot_id": p[1], "building_type": p[2]})
+				"upgrade":
+					r = GameService.execute({"type": "start_upgrade", "lot_id": p[1]})
+				"collect":
+					r = GameService.execute({"type": "collect_rent", "lot_id": p[1]})
+				"collectall":
+					r = GameService.execute({"type": "collect_all"})
 				"advance":
 					GameService.dev_advance(int(p[1]))
+				"away":
+					GameService.dev_simulate_away(int(p[1]))
 			if r != null and not r.ok:
 				push_warning("DevCommandLine: %s → %s" % [step, r.message()])
 			await get_tree().process_frame

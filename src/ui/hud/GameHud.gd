@@ -1,10 +1,12 @@
 class_name GameHud
 extends CanvasLayer
-## 게임 HUD 루트: 상단 자산 바, 필지 패널, 알림.
+## 게임 HUD 루트: 상단 자산 바, 필지 패널, 알림, 일괄 수령 버튼, 부재 중 결과 팝업.
 
 var top_bar: TopBar
 var lot_panel: LotPanel
 var toasts: ToastStack
+var collect_all: CollectAllButton
+var offline_popup: OfflinePopup
 
 
 func _ready() -> void:
@@ -29,3 +31,10 @@ func _ready() -> void:
 	top.add_child(top_bar)
 	toasts = ToastStack.new()
 	top.add_child(toasts)
+	collect_all = CollectAllButton.new()
+	collect_all.name = "CollectAll"
+	root.add_child(collect_all)
+	# 팝업은 마지막에 추가해 가장 위에 그린다
+	offline_popup = OfflinePopup.new()
+	offline_popup.name = "OfflinePopup"
+	root.add_child(offline_popup)

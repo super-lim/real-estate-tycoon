@@ -104,7 +104,9 @@ func test_tick_completes_construction_at_end_time() -> void:
 	assert_eq(events[0].type, "construction_completed")
 	var b := s.get_lot("OLD-02").building
 	assert_eq(b.status, BuildingState.STATUS_OPERATING)
-	assert_eq(b.rent_settled_at, T0 + 120)
+	assert_eq(b.rent_settled_at, T0 + 3600)
+	# 임대는 준공(T0+120)부터: 다가구 8,316/h × 3,480초 = 8,038.8 → 8,038
+	assert_eq(b.rent_buffer, 8038)
 	assert_eq(int(s.stats.buildings_completed), 1)
 
 

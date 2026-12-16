@@ -13,12 +13,14 @@ static func building_value(data: GameData, b: BuildingState) -> int:
 	return int(float(b.invested_total) * float(data.economy.get("book_value_ratio", 0.9)))
 
 
-## 총자산 = 현금 + 토지가치 + 건물 장부가치 (4단계: 미수령 임대료 추가 예정)
+## 총자산 = 현금 + 토지가치 + 건물 장부가치 + 미수령 임대료
 static func total_assets(state: PlayerState, data: GameData) -> int:
 	var total := state.cash
 	for id in state.lots:
 		var l: LotState = state.lots[id]
 		total += land_value(data, id) + building_value(data, l.building)
+		if l.building != null:
+			total += l.building.rent_buffer
 	return total
 
 

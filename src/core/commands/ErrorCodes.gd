@@ -13,6 +13,10 @@ const BUILDING_NOT_ALLOWED := "ERR_BUILDING_NOT_ALLOWED"
 const GRADE_REQUIRED := "ERR_GRADE_REQUIRED"
 const ASSETS_REQUIRED := "ERR_ASSETS_REQUIRED"
 const JOB_SLOTS_FULL := "ERR_JOB_SLOTS_FULL"
+const NO_BUILDING := "ERR_NO_BUILDING"
+const BUILDING_BUSY := "ERR_BUILDING_BUSY"
+const MAX_LEVEL := "ERR_MAX_LEVEL"
+const NOTHING_TO_COLLECT := "ERR_NOTHING_TO_COLLECT"
 
 const MESSAGES_KO := {
 	UNKNOWN_COMMAND: "알 수 없는 명령입니다",
@@ -26,6 +30,10 @@ const MESSAGES_KO := {
 	GRADE_REQUIRED: "회사 등급 {grade}({grade_name}) 필요",
 	ASSETS_REQUIRED: "총자산 {assets_text} 필요",
 	JOB_SLOTS_FULL: "건설 슬롯이 가득 찼습니다 ({max}개)",
+	NO_BUILDING: "건물이 없는 필지입니다",
+	BUILDING_BUSY: "공사 또는 업그레이드가 진행 중입니다",
+	MAX_LEVEL: "최고 레벨입니다 (Lv.{max})",
+	NOTHING_TO_COLLECT: "받을 임대료가 없습니다",
 }
 
 

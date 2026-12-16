@@ -126,22 +126,27 @@ BuildingState
 
 ---
 
-## 5. 시간·정산 모델
+## 5. 시간·정산 모델 (4단계 구현: `src/core/sim/Settlement.gd`)
 
 ```
-settle(building, now):
-    if building.status != operating: return
-    elapsed = clamp(now - rent_settled_at, 0, ∞)
-    produced_milli = rent_per_hour(building) * 1000 * elapsed / 3600 + rent_carry_milli
-    gain = produced_milli / 1000 ; rent_carry_milli = produced_milli % 1000
-    rent_buffer = min(rent_buffer + gain, buffer_cap(building))   # cap = 시간당 순수익 × 8h
-    rent_settled_at = now
+accrue(building, until):                       # 정수 연산만 사용 → 서버와 결과 일치
+    if status == constructing or until <= rent_settled_at: return 0
+    cap = rate_milli_per_hour × offline_cap_hours / 1000          # 원
+    elapsed = until − rent_settled_at ; rent_settled_at = until
+    if rent_buffer >= cap: carry = 0 ; return 0                    # 가득 찬 동안의 임대는 사라짐
+    units = carry + min(elapsed, cap_hours×3600+1) × rate_milli_per_hour
+    gain = units / 3,600,000 ; carry = units % 3,600,000           # 1원 미만 끝수 보관
+    if rent_buffer + gain >= cap: gain = cap − rent_buffer ; carry = 0
+    rent_buffer += gain
 ```
 
-- 정산은 **이벤트 시점**(접속, 수령, 업그레이드, 매각, 저장)에만 수행. 매 프레임 틱 없음.
-- UI의 "수익이 올라가는 숫자"는 표시 전용 보간이며 상태를 바꾸지 않는다.
+- `rate_milli_per_hour = round(순임대/시간 × 1000)`. 끝수를 보관하므로 **1초씩 정산하든 한 번에 정산하든 결과가 같다** (단위 테스트로 보장).
+- `CommandProcessor.tick(now)` 순서: 신축 준공(임대는 준공 시각부터) → 업그레이드 완료(완료 시각까지 이전 레벨로 정산 후 level+1) → now 까지 정산 → 회사 등급.
+- 업그레이드 중에도 현재 레벨 임대가 쌓인다. 신축 공사 중에는 쌓이지 않는다.
+- 같은 now 로 여러 번 tick 해도 결과가 같다. GameService 는 0.5초마다 tick 하지만 상태 변화 이벤트가 없으면 저장·UI 재구성을 하지 않는다 (금액 표시는 각 UI가 직접 읽음).
+- 정산 결과는 타임스탬프로 언제든 재계산되므로 저장이 늦어도 수익은 사라지지 않는다. 30초 주기 저장은 "마지막 접속 시각"을 최신으로 유지하기 위함.
 - 건설 완료는 `now >= job_ends_at` 비교로 판정 (타이머 노드 의존 X).
-- **시간 조작 방어 (로컬 모드)**: `GameClock`은 마지막 신뢰 시각을 저장하고, 시스템 시각이 역행하면 그 이전 시각으로 고정한다. 정산 간격은 한도(8h)로 잘린다. 로컬 모드는 근본적으로 조작 가능하므로 **결제·순위가 붙기 전에 반드시 서버 모드(8단계)로 전환**한다.
+- **시간 조작 방어 (로컬 모드)**: `GameClock`은 마지막 신뢰 시각을 저장하고, 시스템 시각이 역행하면 그 이전 시각으로 고정한다. 앞당기기는 막을 수 없지만 이득은 건물당 버퍼 한도(8h)로 제한된다. 로컬 모드는 근본적으로 조작 가능하므로 **결제·순위가 붙기 전에 반드시 서버 모드(8단계)로 전환**한다.
 - **서버 모드**: 접속 시 서버 시각을 받아 오프셋 보정. 보상 확정(정산·건설 완료·수령)은 서버 RPC에서 `now()`로 수행.
 
 ---
@@ -149,15 +154,25 @@ settle(building, now):
 ## 6. 커맨드 흐름
 
 ```
-UI 버튼 → GameService.execute(BuyLotCommand{lot_id})
-        → Backend.submit(cmd)
-            LocalBackend : CommandRules.validate(state, data, now) → apply → Result
-            SupabaseBackend : rpc('buy_lot', {lot_id}) → 서버가 검증·적용 → 새 상태 반환
-        → GameService가 PlayerState 교체 → EventBus.state_changed / wallet_changed …
-        → UI·3D가 갱신
+UI 버튼 → GameService.execute({"type": "collect_rent", "lot_id": "OLD-01"})
+        → GameBackend.execute(state, data, cmd, now)
+            LocalBackend    : CommandProcessor.execute = tick(now) → check → apply → tick(now)
+            SupabaseBackend : rpc(cmd) → 서버가 같은 순서로 검증·적용 → 새 상태 반환 (8단계)
+        → CommandResult { ok, error_code, params, events[] }
+        → GameService: 이벤트 → EventBus.game_event, 저장, EventBus.state_changed
+        → UI·3D 갱신
 ```
 
-Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 코드는 번역 키로 UI에 표시 (예: `ERR_NOT_ENOUGH_CASH`).
+| 커맨드 | 인자 | 주요 검증 (실패 코드) |
+|--------|------|----------------------|
+| `buy_lot` | lot_id | 존재, 미보유, 현금 |
+| `start_construction` | lot_id, building_type | 보유, 빈 땅, 허용 종류, 해금, 슬롯, 현금 |
+| `start_upgrade` | lot_id | 보유, 건물 있음(`ERR_NO_BUILDING`), 진행 중 아님(`ERR_BUILDING_BUSY`), 최고 레벨(`ERR_MAX_LEVEL`), 슬롯, 현금 |
+| `collect_rent` | lot_id | 보유, 건물 있음, 받을 금액(`ERR_NOTHING_TO_COLLECT`) |
+| `collect_all` | — | 받을 금액 |
+
+검증 실패 시 커맨드는 상태를 바꾸지 않지만, 그 직전 tick 으로 반영된 시간 경과(준공 등)는 유지되고 이벤트로 보고된다.
+에러 메시지는 `ErrorCodes.MESSAGES_KO` (다국어 지원 시 번역 키로 전환).
 
 ---
 
@@ -249,16 +264,16 @@ Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 �
 
 ---
 
-## 14. 구현 현황 (3단계 기준)
+## 14. 구현 현황 (4단계 기준)
 
 ### 오토로드 (순서 중요: 위가 먼저 생성됨)
 | 이름 | 파일 | 역할 |
 |------|------|------|
-| EventBus | `src/autoload/EventBus.gd` | `lot_hovered`, `lot_selected`, `selection_cleared`, `state_changed`, `game_event(event)`, `toast(text, kind)` |
+| EventBus | `src/autoload/EventBus.gd` | `lot_hovered`, `lot_selected`, `selection_cleared`, `state_changed`, `game_event(event)`, `toast(text, kind)`, `offline_report(report)` |
 | DataRegistry | `src/autoload/DataRegistry.gd` | `GameData` 로드·검증 (오류는 push_error) |
 | GameClock | `src/autoload/GameClock.gd` | `TrustedClock` 래퍼: `now()`, 역행 감지, 개발용 시간 이동(디버그 빌드만) |
 | SaveService | `src/autoload/SaveService.gd` | 저장·불러오기·`.bak` 복구, `--save-slot=` 로 슬롯 변경 |
-| GameService | `src/autoload/GameService.gd` | 게임 상태 단일 소유자. `execute(cmd)` → 백엔드 실행 → 이벤트 → 저장. 0.5초마다 `tick` (완공 판정) |
+| GameService | `src/autoload/GameService.gd` | 게임 상태 단일 소유자. `execute(cmd)` → 백엔드 실행 → 이벤트 → 저장. 0.5초마다 `tick` (완공·정산), 30초마다 저장, 불러올 때 `offline_report` 작성 |
 | ViewSettings | `src/autoload/ViewSettings.gd` | 그래픽 품질·시간대 (DataRegistry 사용 → 반드시 뒤에 위치) |
 
 ### 상태 변경 흐름 (3단계)
@@ -272,13 +287,13 @@ world·ui는 서로 직접 참조하지 않는다.
 |------|--------|------|
 | core | `GameData`, `CityLayout`, `JsonData`, `SaveCodec`, `Format` | `src/core/data`, `src/core/util` |
 | core/models | `PlayerState`, `LotState`, `BuildingState` | `src/core/models` |
-| core/sim | `RentMath`, `Progression`, `TrustedClock` | `src/core/sim` |
+| core/sim | `RentMath`, `Settlement`(정산·버퍼), `UpgradeMath`, `Progression`, `OfflineReport`, `TrustedClock` | `src/core/sim` |
 | core/commands | `CommandProcessor`, `CommandResult`, `ErrorCodes` | `src/core/commands` |
 | net | `GameBackend`(인터페이스), `LocalBackend` | `src/net` |
 | world/render | `MeshKit`(프리미티브), `CityMaterials`(공유 머티리얼), `BuildingVisualBuilder` | `src/world/render` |
 | world/city | `City`(조립), `CityGrid`(외곽 확장), `CityMeshBuilder`, `PropScatter`, `CityEnvironment` | `src/world/city` |
 | world | `LotNode`, `CameraRig`, `SelectionController` | `src/world/lot`, `src/world/camera` |
-| ui | `UiTokens`, `AppTheme`, `GameHud`, `TopBar`, `ToastStack`, `LotPanel`, `DebugOverlay` | `src/ui` |
+| ui | `UiTokens`, `AppTheme`, `GameHud`, `TopBar`, `ToastStack`, `CollectAllButton`, `LotPanel`, `OfflinePopup`, `DebugOverlay` | `src/ui` |
 | dev | `DevCommandLine` (자동 검증용 명령줄 옵션) | `src/dev` |
 
 ### 렌더링 구조
@@ -296,8 +311,9 @@ world·ui는 서로 직접 참조하지 않는다.
 |------|------|
 | `tools/run_tests.sh` | 단위 테스트(`tests/unit`) + 모든 통합 테스트(`tests/integration/*.gd`, 각자 별도 저장 슬롯) |
 | `tools/smoke_test.sh` | 메인 씬을 헤드리스로 60프레임 실행, 스크립트 오류 검사 |
-| `tools/screenshot.sh out.png [--newgame --cash= --do=buy:LOT,build:LOT:type,advance:초 --tod= --quality= --cam= --select=]` | Xvfb 에서 실제 렌더링 후 캡처 (Linux) |
+| `tools/screenshot.sh out.png [--newgame --cash= --do=buy:LOT,build:LOT:type,upgrade:LOT,collect:LOT,collectall,advance:초,away:초 --tod= --quality= --cam= --select=]` | Xvfb 에서 실제 렌더링 후 캡처 (Linux) |
 | `tools/export_web.sh [debug\|release]` | `build/web/` 웹 빌드 |
+| `godot --headless --path . -s tools/sim_economy.gd -- [--profile= --hours= --set=키=값,...]` | 경제 시뮬레이터 → `build/sim/economy_<프로필>.csv` + 마일스톤 요약 |
 
 **주의 (Godot 동작)**: `godot -s 스크립트`로 실행하는 스크립트는 오토로드 등록 **전에** 컴파일된다.
 그런 스크립트(테스트 러너 등)에서는 오토로드 이름이나 오토로드를 참조하는 클래스 타입(`City` 등)을 직접 쓰지 말고 `root.get_node("ViewSettings")`처럼 접근한다.

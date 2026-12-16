@@ -25,6 +25,10 @@ var _hovered := ""
 var _selected := ""
 var _visual_keys: Dictionary = {}  # lot_id -> 마지막으로 그린 상태 키
 var _ready_done := false
+var _bubble_timer := 0.0
+## 말풍선은 이 시간(분)만큼의 순임대가 쌓였을 때부터 표시 (1초마다 깜빡이며 생기지 않도록)
+const BUBBLE_MIN_MINUTES := 1.0
+const BUBBLE_REFRESH_SEC := 0.5
 
 
 func _ready() -> void:
@@ -108,7 +112,9 @@ func _sync_lot(lot_id: String) -> void:
 	if ls != null:
 		key = "owned"
 		if ls.building != null:
-			key = "%s:%s:%d" % ["c" if ls.building.is_busy() else "o", ls.building.building_type, ls.building.level]
+			# c = 신축 공사 중, u = 업그레이드 중, o = 운영 중
+			var tag := "c" if ls.building.is_constructing() else ("u" if ls.building.is_upgrading() else "o")
+			key = "%s:%s:%d" % [tag, ls.building.building_type, ls.building.level]
 	var prev: String = _visual_keys.get(lot_id, "")
 	if key == prev:
 		return
@@ -119,15 +125,21 @@ func _sync_lot(lot_id: String) -> void:
 		return
 	var b := ls.building
 	var result := BuildingVisualBuilder.build(data.get_visual(b.building_type), data.visual_rules, b.level, lot.building_lot_size(), lot_id.hash())
-	if b.is_busy():
+	if b.is_constructing():
 		lot.show_construction(result.mesh, result.height)
-	elif prev.begins_with("c:") and _ready_done:
+	elif b.is_upgrading():
+		lot.show_upgrade(result.mesh, result.height)
+	elif (prev.begins_with("c:") or prev.begins_with("u:")) and _ready_done:
 		lot.play_completion(result.mesh, result.height)
 	else:
 		lot.show_building(result.mesh, result.height)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_bubble_timer -= delta
+	if _bubble_timer <= 0.0:
+		_bubble_timer = BUBBLE_REFRESH_SEC
+		update_rent_bubbles()
 	var now := GameClock.now_precise()
 	for id in lots:
 		var lot: LotNode = lots[id]
@@ -139,6 +151,25 @@ func _process(_delta: float) -> void:
 		var b := ls.building
 		var total := maxf(float(b.job_ends_at - b.job_started_at), 1.0)
 		lot.set_construction_progress((now - b.job_started_at) / total)
+
+
+## 미수령 임대료 말풍선 갱신
+func update_rent_bubbles() -> void:
+	for id in lots:
+		var lot: LotNode = lots[id]
+		var ls: LotState = GameService.state.get_lot(id)
+		var b: BuildingState = ls.building if ls != null else null
+		if b == null or not Settlement.earns_rent(b):
+			lot.set_rent_bubble("", false)
+			continue
+		var lot_dict := data.get_lot(id)
+		var rate := Settlement.rate_milli_per_hour(data, lot_dict, b)
+		var threshold := maxi(1, int(rate * BUBBLE_MIN_MINUTES / 60.0 / 1000.0))
+		if b.rent_buffer < threshold:
+			lot.set_rent_bubble("", false)
+			continue
+		var full := b.rent_buffer >= Settlement.buffer_cap(data, lot_dict, b)
+		lot.set_rent_bubble(("₩%s 가득" if full else "₩%s") % Format.money_short(b.rent_buffer), full)
 
 
 func _on_lot_hovered(lot_id: String) -> void:

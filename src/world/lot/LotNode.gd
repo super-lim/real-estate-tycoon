@@ -33,6 +33,9 @@ var _crane_jib: Node3D
 var _label: Label3D
 var _owned := false
 var _confetti: CPUParticles3D
+var _height := 0.0
+var _upgrading := false
+var _bubble: Label3D
 
 
 func setup(id: String, data: Dictionary, center: Vector3, size: Vector2, front_dir: Vector3, font: Font = null) -> void:
@@ -115,6 +118,23 @@ func setup(id: String, data: Dictionary, center: Vector3, size: Vector2, front_d
 	_label.visible = false
 	add_child(_label)
 
+	# 미수령 임대료 말풍선 (건물 위, 항상 카메라를 향함)
+	_bubble = Label3D.new()
+	_bubble.name = "RentBubble"
+	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bubble.no_depth_test = true
+	_bubble.fixed_size = true
+	_bubble.pixel_size = 0.0007
+	_bubble.font_size = 36
+	_bubble.outline_size = 14
+	_bubble.modulate = Color("#F6C760")
+	_bubble.outline_modulate = Color("#2A1D05")
+	_bubble.render_priority = 1
+	if font:
+		_bubble.font = font
+	_bubble.visible = false
+	add_child(_bubble)
+
 	var body := StaticBody3D.new()
 	body.collision_layer = COLLISION_LAYER
 	body.collision_mask = 0
@@ -149,11 +169,16 @@ func building_lot_size() -> Vector2:
 func show_building(mesh: Mesh, height: float) -> void:
 	_building.mesh = mesh
 	_building.scale = Vector3.ONE
+	_height = height
+	_upgrading = false
 	_scaffold.visible = false
 	_remove_crane()
 	_refresh_markers()
 	_set_collision_height(maxf(height, 2.0))
-	_label.position.y = maxf(height, 4.0) + 4.0
+	_label.position.y = maxf(height, 4.0) + 6.0
+	_bubble.position.y = maxf(height, 2.0) + 2.5
+	if mesh == null:
+		_bubble.visible = false
 
 
 func clear_building() -> void:
@@ -171,15 +196,26 @@ func show_construction(mesh: Mesh, height: float) -> void:
 	set_construction_progress(0.0)
 
 
+## 업그레이드 중 표시: 현재 건물은 그대로 두고 비계 + 크레인만 세운다.
+func show_upgrade(mesh: Mesh, height: float) -> void:
+	show_construction(mesh, height)
+	_building.scale = Vector3.ONE
+	_upgrading = true
+
+
 func set_construction_progress(p: float) -> void:
-	_building.scale = Vector3(1.0, lerpf(0.05, 1.0, clampf(p, 0.0, 1.0)), 1.0)
+	if not _upgrading:
+		_building.scale = Vector3(1.0, lerpf(0.05, 1.0, clampf(p, 0.0, 1.0)), 1.0)
 	if _crane_jib:
 		_crane_jib.rotation.y = sin(Time.get_ticks_msec() / 2600.0) * 0.9
 
 
-## 준공 연출: 비계 제거, 건물이 튀어 오르며 완성, 축하 파티클.
+## 준공·업그레이드 완료 연출: 비계 제거, 건물이 새 높이로 솟아오르며 완성, 축하 파티클.
+## 업그레이드면 이전 높이에서 시작한다.
 func play_completion(mesh: Mesh, height: float) -> void:
-	var start_scale := _building.scale.y if _building.mesh != null else 0.05
+	var start_scale := 0.05
+	if _building.mesh != null:
+		start_scale = _building.scale.y * (_height / height if height > 0.0 else 1.0)
 	show_building(mesh, height)
 	_building.scale = Vector3(1.0, start_scale, 1.0)
 	var tw := create_tween()
@@ -193,6 +229,24 @@ func play_completion(mesh: Mesh, height: float) -> void:
 
 func is_under_construction() -> bool:
 	return _scaffold.visible
+
+
+func is_upgrading() -> bool:
+	return _scaffold.visible and _upgrading
+
+
+## 미수령 임대료 말풍선. text 가 비면 숨김. full = 보관 한도 도달 (붉은 강조)
+func set_rent_bubble(text: String, full: bool) -> void:
+	# 선택·호버 중에는 이름표와 겹치므로 숨긴다 (패널에 금액이 표시됨)
+	_bubble.visible = text != "" and _building.mesh != null and not (_hovered or _selected)
+	if not _bubble.visible:
+		return
+	_bubble.text = text
+	_bubble.modulate = Color("#FF8A65") if full else Color("#F6C760")
+
+
+func rent_bubble_text() -> String:
+	return _bubble.text if _bubble.visible else ""
 
 
 func _remove_crane() -> void:

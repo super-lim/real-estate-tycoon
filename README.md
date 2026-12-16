@@ -22,6 +22,7 @@
 3. Godot 실행 → **Import** → 이 폴더의 `project.godot` 선택 → *Import & Edit*.
 4. 오른쪽 위 ▶ (F5)로 실행한다. 구도심 3D 도시가 나타난다.
 5. 필지를 클릭 → **매입하기** → 건물 카드에서 **건설 시작**. 공사 시간이 지나면 완공된다 (게임을 꺼도 진행).
+   완공되면 임대료가 쌓인다 → 패널의 **임대료 받기** 또는 화면 아래 **임대료 모두 받기** → **업그레이드**.
    진행 상황은 자동 저장된다. 처음부터 하려면 F3 오버레이의 **새 게임 (개발용)**.
 6. 건물 단계 비교: `src/world/showcase/BuildingShowcase.tscn`을 열고 **F6**(현재 씬 실행).
 
@@ -41,10 +42,22 @@ tools/smoke_test.sh     # 메인 씬 헤드리스 실행 점검
 ```
 Windows에서는 Git Bash로 실행하거나, `godot --headless --path . -s tests/run_tests.gd`를 직접 실행한다.
 
+## 경제 시뮬레이터
+```bash
+godot --headless --path . -s tools/sim_economy.gd                                # 7일, 접속 패턴 3종
+godot --headless --path . -s tools/sim_economy.gd -- --set=rent_time_scale=30    # 수치를 바꿔 비교 (파일은 그대로)
+```
+결과: 콘솔 요약 + `build/sim/economy_<패턴>.csv` (엑셀로 열어 자산 곡선 확인)
+
 ## 웹 빌드
 1. Godot 에디터 → 편집기 → **내보내기 템플릿 관리** → 다운로드 및 설치 (최초 1회)
 2. `tools/export_web.sh` 또는 에디터 → 프로젝트 → 내보내기 → Web
 3. `cd build/web && python3 -m http.server 8060` → 브라우저에서 http://localhost:8060
+
+## 스크린샷 (4단계)
+| 운영 중 (임대료·업그레이드) | 업그레이드 중 | 부재 중 결과 |
+|----|----|----|
+| ![operating](docs/screenshots/phase4_operating.png) | ![upgrading](docs/screenshots/phase4_upgrading.png) | ![offline](docs/screenshots/phase4_offline.png) |
 
 ## 스크린샷 (3단계)
 | 공사 중 (비계·크레인, 진행률) | 완공 후 운영 중 |
