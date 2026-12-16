@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "notes": "MVP 5종. 건설비는 토지비 제외. base_rent_per_hour는 원안 수치이며 실효 임대료 = base × economy.rent_time_scale. ECONOMY_BALANCE.md §5",
+  "buildings": [
+    { "id": "small_shop",   "name": "소형 상가",   "name_key": "BUILDING_SMALL_SHOP",   "category": "commercial",  "construction_cost": 6000,   "min_area_sqm": 100,  "build_time_sec": 30,   "base_rent_per_hour": 100,  "unlock": {} },
+    { "id": "multi_family", "name": "다가구 주택", "name_key": "BUILDING_MULTI_FAMILY", "category": "residential", "construction_cost": 16000,  "min_area_sqm": 150,  "build_time_sec": 120,  "base_rent_per_hour": 180,  "unlock": {} },
+    { "id": "officetel",    "name": "오피스텔",    "name_key": "BUILDING_OFFICETEL",    "category": "residential", "construction_cost": 38000,  "min_area_sqm": 300,  "build_time_sec": 600,  "base_rent_per_hour": 450,  "unlock": { "total_assets": 100000 } },
+    { "id": "apartment",    "name": "아파트",      "name_key": "BUILDING_APARTMENT",    "category": "residential", "construction_cost": 75000,  "min_area_sqm": 800,  "build_time_sec": 1800, "base_rent_per_hour": 900,  "unlock": { "company_grade": 2 } },
+    { "id": "office",       "name": "오피스 빌딩", "name_key": "BUILDING_OFFICE",       "category": "commercial",  "construction_cost": 230000, "min_area_sqm": 1000, "build_time_sec": 3600, "base_rent_per_hour": 2500, "unlock": { "company_grade": 2, "total_assets": 500000 } }
+  ]
+}

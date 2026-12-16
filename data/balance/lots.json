@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "lots": [
+    {
+      "id": "OLD-01",
+      "district": "old_town",
+      "tiles": {
+        "x": 1,
+        "z": 1,
+        "w": 1,
+        "d": 2
+      },
+      "area_sqm": 150,
+      "price": 3600,
+      "zoning": "general_residential",
+      "building_coverage_ratio": 0.6,
+      "floor_area_ratio": 2.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family"
+      ],
+      "max_level": 8,
+      "demand": 0.95,
+      "infrastructure": 55,
+      "population_density": 60,
+      "rental_demand": 58,
+      "commercial_activity": 45,
+      "development_potential": 40,
+      "risk": "low"
+    },
+    {
+      "id": "OLD-02",
+      "district": "old_town",
+      "tiles": {
+        "x": 2,
+        "z": 1,
+        "w": 1,
+        "d": 2
+      },
+      "area_sqm": 150,
+      "price": 3900,
+      "zoning": "general_residential",
+      "building_coverage_ratio": 0.6,
+      "floor_area_ratio": 2.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family"
+      ],
+      "max_level": 8,
+      "demand": 1.0,
+      "infrastructure": 58,
+      "population_density": 62,
+      "rental_demand": 60,
+      "commercial_activity": 48,
+      "development_potential": 42,
+      "risk": "low"
+    },
+    {
+      "id": "OLD-03",
+      "district": "old_town",
+      "tiles": {
+        "x": 3,
+        "z": 1,
+        "w": 1,
+        "d": 2
+      },
+      "area_sqm": 150,
+      "price": 4100,
+      "zoning": "general_residential",
+      "building_coverage_ratio": 0.6,
+      "floor_area_ratio": 2.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family"
+      ],
+      "max_level": 8,
+      "demand": 1.02,
+      "infrastructure": 60,
+      "population_density": 62,
+      "rental_demand": 62,
+      "commercial_activity": 50,
+      "development_potential": 45,
+      "risk": "low"
+    },
+    {
+      "id": "OLD-04",
+      "district": "old_town",
+      "tiles": {
+        "x": 4,
+        "z": 1,
+        "w": 1,
+        "d": 2
+      },
+      "area_sqm": 150,
+      "price": 4400,
+      "zoning": "neighborhood_commercial",
+      "building_coverage_ratio": 0.7,
+      "floor_area_ratio": 2.5,
+      "allowed_types": [
+        "small_shop",
+        "multi_family"
+      ],
+      "max_level": 8,
+      "demand": 1.05,
+      "infrastructure": 62,
+      "population_density": 64,
+      "rental_demand": 64,
+      "commercial_activity": 58,
+      "development_potential": 48,
+      "risk": "low"
+    },
+    {
+      "id": "OLD-05",
+      "district": "old_town",
+      "tiles": {
+        "x": 6,
+        "z": 1,
+        "w": 2,
+        "d": 2
+      },
+      "area_sqm": 400,
+      "price": 12000,
+      "zoning": "neighborhood_commercial",
+      "building_coverage_ratio": 0.7,
+      "floor_area_ratio": 3.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family",
+        "officetel"
+      ],
+      "max_level": 10,
+      "demand": 1.05,
+      "infrastructure": 66,
+      "population_density": 66,
+      "rental_demand": 68,
+      "commercial_activity": 62,
+      "development_potential": 55,
+      "risk": "medium"
+    },
+    {
+      "id": "OLD-06",
+      "district": "old_town",
+      "tiles": {
+        "x": 11,
+        "z": 1,
+        "w": 2,
+        "d": 2
+      },
+      "area_sqm": 400,
+      "price": 11000,
+      "zoning": "general_residential",
+      "building_coverage_ratio": 0.6,
+      "floor_area_ratio": 2.5,
+      "allowed_types": [
+        "small_shop",
+        "multi_family",
+        "officetel"
+      ],
+      "max_level": 10,
+      "demand": 1.0,
+      "infrastructure": 60,
+      "population_density": 64,
+      "rental_demand": 62,
+      "commercial_activity": 52,
+      "development_potential": 50,
+      "risk": "low"
+    },
+    {
+      "id": "OLD-07",
+      "district": "old_town",
+      "tiles": {
+        "x": 3,
+        "z": 6,
+        "w": 2,
+        "d": 2
+      },
+      "area_sqm": 400,
+      "price": 13000,
+      "zoning": "neighborhood_commercial",
+      "building_coverage_ratio": 0.7,
+      "floor_area_ratio": 3.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family",
+        "officetel"
+      ],
+      "max_level": 10,
+      "demand": 1.1,
+      "infrastructure": 70,
+      "population_density": 70,
+      "rental_demand": 72,
+      "commercial_activity": 66,
+      "development_potential": 58,
+      "risk": "medium"
+    },
+    {
+      "id": "OLD-08",
+      "district": "old_town",
+      "tiles": {
+        "x": 13,
+        "z": 1,
+        "w": 2,
+        "d": 3
+      },
+      "area_sqm": 1000,
+      "price": 42000,
+      "zoning": "general_commercial",
+      "building_coverage_ratio": 0.7,
+      "floor_area_ratio": 5.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family",
+        "officetel",
+        "apartment",
+        "office"
+      ],
+      "max_level": 10,
+      "demand": 1.0,
+      "infrastructure": 68,
+      "population_density": 66,
+      "rental_demand": 66,
+      "commercial_activity": 64,
+      "development_potential": 62,
+      "risk": "medium"
+    },
+    {
+      "id": "OLD-09",
+      "district": "old_town",
+      "tiles": {
+        "x": 1,
+        "z": 6,
+        "w": 2,
+        "d": 4
+      },
+      "area_sqm": 1000,
+      "price": 48000,
+      "zoning": "general_commercial",
+      "building_coverage_ratio": 0.7,
+      "floor_area_ratio": 5.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family",
+        "officetel",
+        "apartment",
+        "office"
+      ],
+      "max_level": 10,
+      "demand": 1.05,
+      "infrastructure": 72,
+      "population_density": 70,
+      "rental_demand": 70,
+      "commercial_activity": 68,
+      "development_potential": 66,
+      "risk": "medium"
+    },
+    {
+      "id": "OLD-10",
+      "district": "old_town",
+      "tiles": {
+        "x": 11,
+        "z": 6,
+        "w": 3,
+        "d": 3
+      },
+      "area_sqm": 1200,
+      "price": 70000,
+      "zoning": "general_commercial",
+      "building_coverage_ratio": 0.8,
+      "floor_area_ratio": 6.0,
+      "allowed_types": [
+        "small_shop",
+        "multi_family",
+        "officetel",
+        "apartment",
+        "office"
+      ],
+      "max_level": 10,
+      "demand": 1.2,
+      "infrastructure": 85,
+      "population_density": 78,
+      "rental_demand": 80,
+      "commercial_activity": 82,
+      "development_potential": 75,
+      "risk": "medium"
+    }
+  ]
+}

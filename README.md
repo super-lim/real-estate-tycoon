@@ -20,12 +20,35 @@
    설치 프로그램 없이 압축만 풀면 실행된다.
 2. **프로젝트 받기**: GitHub 저장소를 연결한 뒤 `git clone <저장소 주소>` 또는 GitHub에서 *Code → Download ZIP*.
 3. Godot 실행 → **Import** → 이 폴더의 `project.godot` 선택 → *Import & Edit*.
-4. 오른쪽 위 ▶ (F5)로 실행한다. (2단계부터 실행할 장면이 생긴다.)
+4. 오른쪽 위 ▶ (F5)로 실행한다. 구도심 3D 도시가 나타난다.
+5. 건물 단계 비교: `src/world/showcase/BuildingShowcase.tscn`을 열고 **F6**(현재 씬 실행).
 
-## 테스트 (2단계에서 추가 예정)
+### 조작법
+| 동작 | PC | 터치 |
+|------|----|------|
+| 이동 | 왼쪽 드래그 / WASD·방향키 | 한 손가락 드래그 |
+| 회전 | 오른쪽(가운데) 드래그 / Q·E | 두 손가락 비틀기 |
+| 줌 | 휠 / +·− | 핀치 |
+| 필지 선택 / 해제 | 클릭 / Esc 또는 빈 곳 클릭 | 탭 |
+| 시간대 · 그래픽 품질 · 오버레이 | T · G · F3 | 왼쪽 위 버튼 |
+| (개발용) 선택 필지 건물 미리보기 | 1~5 종류, [ ] 레벨, 0 제거 | — |
+
+## 테스트
 ```bash
-godot --headless --path . -s tests/run_tests.gd
+tools/run_tests.sh      # 단위 + 입력 통합 테스트
+tools/smoke_test.sh     # 메인 씬 헤드리스 실행 점검
 ```
+Windows에서는 Git Bash로 실행하거나, `godot --headless --path . -s tests/run_tests.gd`를 직접 실행한다.
+
+## 웹 빌드
+1. Godot 에디터 → 편집기 → **내보내기 템플릿 관리** → 다운로드 및 설치 (최초 1회)
+2. `tools/export_web.sh` 또는 에디터 → 프로젝트 → 내보내기 → Web
+3. `cd build/web && python3 -m http.server 8060` → 브라우저에서 http://localhost:8060
+
+## 스크린샷 (2단계)
+| 낮 | 밤 | 건물 레벨 비교 |
+|----|----|---------------|
+| ![day](docs/screenshots/phase2_day.png) | ![night](docs/screenshots/phase2_night.png) | ![showcase](docs/screenshots/phase2_showcase.png) |
 
 ## 폴더 구조
 `src/core` 순수 게임 규칙 · `src/world` 3D · `src/ui` 화면 · `data/balance` 밸런스 수치(JSON) · `tests` 자동 테스트 · `server/supabase` 백엔드

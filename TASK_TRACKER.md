@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 REAL ESTATE TYCOON : CITY EMPIRE — 작업 추적
-최종 갱신: 2026-12-16
+최종 갱신: 2026-12-16 (2단계 완료)
 
 상태: ⬜ 대기 · 🔄 진행 중 · ✅ 완료 · ⏸ 보류 · ❌ 취소
 
@@ -19,39 +19,49 @@ REAL ESTATE TYCOON : CITY EMPIRE — 작업 추적
 | T-106 | 수익화 계획 | ✅ | MONETIZATION_PLAN.md |
 | T-107 | UI/UX 디자인 시스템 | ✅ | docs/UI_UX_DESIGN_SYSTEM.md |
 | T-108 | 로드맵 | ✅ | DEVELOPMENT_ROADMAP.md |
-| T-109 | **사용자 승인** | ⬜ | 아래 "결정 필요 사항" 확인 후 2단계 착수 |
+| T-109 | **사용자 승인** | ✅ | 2026-12-16 승인: rent_time_scale=60, 2단계 착수 |
 | T-110 | GitHub 원격 저장소 연결 | ⬜ | 사용자가 저장소 생성 → 이 세션에 연결 → push (클라우드 컨테이너는 임시 환경) |
 
-### 결정 필요 사항 (사용자)
-1. 경제 속도 계수 `rent_time_scale` = 60 (첫 건물 회수 약 1.7시간)으로 시작해도 되는가?
-2. GitHub 저장소 이름 / 공개 여부
-3. 2단계 3D 그래픽: 코드 생성 임시 모델로 시작 → 7단계에서 최종 에셋 교체, 이 방식에 동의하는가?
+### 결정 사항
+1. ✅ `rent_time_scale` = 60 확정 (2026-12-16)
+2. ⬜ GitHub 저장소 이름 / 공개 여부 — **미정 (작업물이 아직 클라우드 컨테이너에만 있음)**
+3. ✅ 2단계는 코드 생성 모델로 진행 (승인과 함께 착수)
 
 ---
 
-## 2단계: 3D 도시 프로토타입 (승인 후 착수)
+## 2단계: 3D 도시 프로토타입 — ✅ 완료 (2026-12-16)
 
 목표: **PC 웹 브라우저에서 돌아가는 구도심 1구역** — 도로, 필지 10개, 임시 건물, 카메라 조작, 필지 선택.
-경제 로직은 아직 없다 (3단계부터).
+경제 로직은 없다 (3단계부터).
 
 | ID | 작업 | 산출물 | 완료 기준 | 상태 |
 |----|------|--------|----------|------|
-| T-201 | 테스트 러너 + 실행 스크립트 | `tests/run_tests.gd`, `tools/run_tests.sh` | 헤드리스 실행, 실패 시 exit 1, 샘플 테스트 통과 | ⬜ |
-| T-202 | 구역 레이아웃 데이터 + 파서 | `data/balance/districts.json`(그리드: 도로/필지/공원), `src/core/data/CityLayout.gd` | 그리드↔월드 좌표 변환·필지 10개 추출 단위 테스트 통과 | ⬜ |
-| T-203 | 도시 씬 기본 환경 | `src/world/City.tscn`: WorldEnvironment, 태양광+그림자, 하늘, 지면 | 헤드리스 로드 오류 0, 스크린샷 확인 | ⬜ |
-| T-204 | 도로·보도 생성 | `RoadBuilder.gd` (레이아웃 → 도로 메시, 교차로, 차선 표시) | 레이아웃 JSON 변경만으로 도로 배치 변경됨 | ⬜ |
-| T-205 | 필지 노드 | `LotNode.tscn` (부지 베이스, 경계석, 판매 표지판, 충돌체) | 10필지가 데이터 위치에 생성 | ⬜ |
-| T-206 | 임시 건물 비주얼 빌더 | `BuildingVisualBuilder.gd` + `data/balance/building_visuals.json` (층수/색/지붕 규칙) | 5종 × 레벨 1/5/10이 명확히 구분되는 쇼케이스 씬 | ⬜ |
-| T-207 | 카메라 리그 | `CameraRig.tscn` (이동·회전·줌·경계·관성) | 마우스·키보드·터치(두 손가락) 조작, 경계 밖 이탈 불가 | ⬜ |
-| T-208 | 선택 시스템 | 레이캐스트 선택, 호버/선택 하이라이트, `EventBus.lot_selected` | 클릭과 드래그 구분, 선택 필지 ID가 디버그 라벨에 표시 | ⬜ |
-| T-209 | 소품·품질 프리셋 | 가로수·가로등 `MultiMeshInstance3D`, Low/Med/High | 프리셋 전환 시 드로우콜 변화 확인 | ⬜ |
-| T-210 | 시간대 조명 (시각 전용) | 낮/저녁/밤 조명 프리셋, 야간 창문 발광 | 토글 동작 | ⬜ |
-| T-211 | 성능 오버레이 + 웹 빌드 | FPS·드로우콜 표시, `tools/export_web.sh` | 웹 빌드가 Chromium에서 실행되고 스크린샷 확보 | ⬜ |
-| T-212 | 문서·커밋 | CHANGELOG, 본 문서 갱신, Git 커밋 | 문서와 코드 일치 | ⬜ |
+| T-201 | 테스트 러너 + 실행 스크립트 | `tests/run_tests.gd`, `tests/TestCase.gd`, `tools/run_tests.sh` | 헤드리스 실행, 실패 시 exit 1 | ✅ 실패 테스트로 exit 1 확인 |
+| T-202 | 구역 레이아웃 데이터 + 파서 | `data/balance/districts.json`, `lots.json`, `src/core/data/CityLayout.gd`, `GameData.gd` | 좌표 변환·필지 10개 추출 단위 테스트 | ✅ |
+| T-203 | 도시 씬 기본 환경 | `src/world/city/CityEnvironment.gd` (하늘·태양·그림자·안개) | 로드 오류 0, 스크린샷 확인 | ✅ |
+| T-204 | 도로·보도 생성 | `CityMeshBuilder.gd` (보도 슬래브, 중앙선, 횡단보도, 공원) | JSON 레이아웃만으로 배치 변경 | ✅ |
+| T-205 | 필지 노드 | `src/world/lot/LotNode.gd` (부지, 판매 표지판, 하이라이트, 충돌체) | 10필지 생성 | ✅ |
+| T-206 | 임시 건물 비주얼 빌더 | `BuildingVisualBuilder.gd` + `data/balance/building_visuals.json` + 쇼케이스 씬 | 5종 × Lv 1/4/7/10 구분 | ✅ `docs/screenshots/phase2_showcase.png` |
+| T-207 | 카메라 리그 | `src/world/camera/CameraRig.gd` | 마우스·키보드·터치·핀치, 경계 제한 | ✅ 통합 테스트 |
+| T-208 | 선택 시스템 | `SelectionController.gd`, `EventBus.lot_selected` | 클릭/드래그 구분, UI 클릭 차단 | ✅ 통합 테스트 |
+| T-209 | 소품·품질 프리셋 | 가로수·가로등 MultiMesh, `data/config/graphics.json` | 프리셋 전환 동작 | ✅ |
+| T-210 | 시간대 조명 | 낮/저녁/밤 + 창문·간판·가로등 발광 | 토글 동작 | ✅ |
+| T-211 | 성능 오버레이 + 웹 빌드 | `DebugOverlay.gd`, `tools/export_web.sh`, `export_presets.cfg` | Chromium 실행·스크린샷 | ✅ `docs/screenshots/phase2_web_night.png` |
+| T-212 | 문서·커밋 | 문서 갱신, Git 커밋 | 문서와 코드 일치 | ✅ |
 
-**2단계 성능 예산**: 드로우콜 < 150, 삼각형 < 150k, PC 웹 60fps.
+**검증 결과**
+- 단위 테스트 18개 + 입력 통합 테스트 19개 체크 모두 통과 (`tools/run_tests.sh`)
+- 헤드리스 스모크 테스트 통과 (`tools/smoke_test.sh`)
+- 웹 빌드가 Chromium(WebGL 2.0)에서 실행되고, 데이터 로드·드래그·시간대 키 동작 확인
+- 렌더링 부하 (기본 카메라, 건물 미리보기 9채 배치 시): 중간 품질 드로우콜 약 60~80 / 폴리곤 약 10~11만 ✅ · 높음 품질 폴리곤 약 17만 (그림자 패스 포함, 예산 15만 초과 — 7단계에서 최적화)
 
----
+**검증하지 못한 것 (중요)**
+- ❗ **실제 FPS**: 클라우드 환경은 GPU 없이 소프트웨어 렌더링(4~5fps)이라 60fps 목표는 확인 불가. → 사용자 PC 브라우저/실기기에서 확인 필요 (T-213)
+- 실제 터치 기기 조작감 (이벤트 주입 테스트로 로직만 검증)
+
+| ID | 작업 | 상태 |
+|----|------|------|
+| T-213 | 사용자 PC·모바일 브라우저에서 FPS·조작감 확인 | ⬜ (사용자 확인 필요) |
 
 ## 3단계 이후 (요약 — 상세는 착수 시 작성)
 
@@ -60,6 +70,9 @@ REAL ESTATE TYCOON : CITY EMPIRE — 작업 추적
 
 ## Backlog (아이디어 보관 — MVP 이후)
 
+- 카메라와 고층 건물 겹침: 가까운 줌에서 고층 건물이 시야를 가림 → 카메라 높이 자동 보정 또는 가리는 건물 반투명 처리 (7단계)
+- 높음 품질 폴리곤 예산 초과 (약 17만) → 외곽 건물 원거리 단순화·창문 메시 병합 (7단계)
+- 웹 빌드 용량(wasm 36MB, pck 3.5MB): 서버 brotli 압축, Pretendard 글꼴 서브셋 (10단계)
 - 보행자·차량 (성능 확인 후)
 - 건물 철거·재건축
 - 사옥 시스템

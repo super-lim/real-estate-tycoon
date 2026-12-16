@@ -1,7 +1,7 @@
 # TECHNICAL_ARCHITECTURE.md
 
 REAL ESTATE TYCOON : CITY EMPIRE — 기술 아키텍처
-최종 갱신: 2026-12-16 · 상태: **설계 확정 대기 (사용자 승인 전)**
+최종 갱신: 2026-12-16 · 상태: 설계 승인됨, 2단계(3D 프로토타입) 구현 완료
 
 ---
 
@@ -245,3 +245,49 @@ Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 �
 | iOS | Godot iOS export → Xcode | **Mac + Xcode + Apple Developer 계정 필요** (이 클라우드 환경에서 불가) |
 
 알려진 위험: iOS Safari의 WebGL/메모리 제약, 모바일 브라우저 오디오 정책, 웹 빌드 초기 로딩 크기. → 10단계에서 실기기 검증.
+
+---
+
+## 14. 구현 현황 (2단계 기준)
+
+### 오토로드 (순서 중요: 위가 먼저 생성됨)
+| 이름 | 파일 | 역할 |
+|------|------|------|
+| EventBus | `src/autoload/EventBus.gd` | `lot_hovered`, `lot_selected`, `selection_cleared`, `dev_message`, `dev_preview_changed` |
+| DataRegistry | `src/autoload/DataRegistry.gd` | `GameData` 로드·검증 (오류는 push_error) |
+| ViewSettings | `src/autoload/ViewSettings.gd` | 그래픽 품질·시간대 (DataRegistry 사용 → 반드시 뒤에 위치) |
+
+### 주요 클래스
+| 계층 | 클래스 | 파일 |
+|------|--------|------|
+| core | `GameData`, `CityLayout`, `JsonData`, `Format` | `src/core/data`, `src/core/util` |
+| world/render | `MeshKit`(프리미티브), `CityMaterials`(공유 머티리얼), `BuildingVisualBuilder` | `src/world/render` |
+| world/city | `City`(조립), `CityGrid`(외곽 확장), `CityMeshBuilder`, `PropScatter`, `CityEnvironment` | `src/world/city` |
+| world | `LotNode`, `CameraRig`, `SelectionController` | `src/world/lot`, `src/world/camera` |
+| ui | `UiTokens`, `AppTheme`, `DebugOverlay` | `src/ui` |
+| dev | `DevCommandLine` (자동 검증용 명령줄 옵션) | `src/dev` |
+
+### 렌더링 구조
+- 정적 지오메트리는 4개의 병합 메시: 지면(보도·도로표시·공원), 기존 건물(플레이 영역), 외곽 건물, 필지별 메시
+- 모든 메시가 셰이더 1개(`city_body.gdshader`) 공유. 색 = 정점 색, 정점 알파 < 1 = 유리(야간 발광량)
+- 가로수·가로등 = MultiMesh 2개. 품질 프리셋은 `visible_instance_count`로 밀도 조절
+- 물리 레이어 2 = 필지 선택 전용 (`LotNode.COLLISION_LAYER`)
+
+### 좌표계
+- 1타일 = 10m, 플레이 영역 중심 = 월드 원점, 셀 (x, z) → 월드 (+X, +Z)
+- 건물 메시의 로컬 +Z = 필지 정면(가장 많이 접한 도로 방향, `CityLayout.lot_front`)
+
+### 테스트·도구
+| 명령 | 내용 |
+|------|------|
+| `tools/run_tests.sh` | 단위 테스트(`tests/unit`) + 입력 통합 테스트(`tests/integration/input_test.gd`) |
+| `tools/smoke_test.sh` | 메인 씬을 헤드리스로 60프레임 실행, 스크립트 오류 검사 |
+| `tools/screenshot.sh out.png [--tod= --quality= --cam= --preview= --select=]` | Xvfb 에서 실제 렌더링 후 캡처 (Linux) |
+| `tools/export_web.sh [debug\|release]` | `build/web/` 웹 빌드 |
+
+**주의 (Godot 동작)**: `godot -s 스크립트`로 실행하는 스크립트는 오토로드 등록 **전에** 컴파일된다.
+그런 스크립트(테스트 러너 등)에서는 오토로드 이름이나 오토로드를 참조하는 클래스 타입(`City` 등)을 직접 쓰지 말고 `root.get_node("ViewSettings")`처럼 접근한다.
+
+### 웹 빌드 메모
+- 스레드 끔 → COOP/COEP 헤더 불필요. `data/*.json`은 `include_filter`로 포함 (빠지면 데이터 로드 실패)
+- 현재 크기: wasm 36MB(gzip 약 9MB), pck 3.5MB (대부분 글꼴). 10단계에서 글꼴 서브셋·brotli 적용

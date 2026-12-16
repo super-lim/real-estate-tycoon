@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "districts": [
+    {
+      "id": "old_town",
+      "name": "구도심",
+      "name_key": "DISTRICT_OLD_TOWN",
+      "description": "토지가격이 저렴하고 기존 건물이 많은 지역. 재개발 가능성이 있으며 초기 투자자에게 적합하다.",
+      "tile_size": 10,
+      "demand_index": 1.0,
+      "land_price_per_sqm": 25,
+      "unlock": { "company_grade": 1 },
+      "legend": { "R": "road", "L": "lot", "B": "existing_building", "P": "park" },
+      "layout": [
+        "RRRRRRRRRRRRRRRR",
+        "RLLLLRLLPPRLLLLR",
+        "RLLLLRLLPPRLLLLR",
+        "RBBBBRBBPPRBBLLR",
+        "RBBBBRBBBBRBBBBR",
+        "RRRRRRRRRRRRRRRR",
+        "RLLLLRPPPPRLLLBR",
+        "RLLLLRPPPPRLLLBR",
+        "RLLBBRPPPPRLLLBR",
+        "RLLBBRBBBBRBBBBR",
+        "RRRRRRRRRRRRRRRR"
+      ]
+    }
+  ]
+}

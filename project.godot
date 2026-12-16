@@ -9,6 +9,13 @@ config/name="Real Estate Tycoon: City Empire"
 config/version="0.0.1"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://icon.svg"
+run/main_scene="res://src/main/Main.tscn"
+
+[autoload]
+
+EventBus="*res://src/autoload/EventBus.gd"
+DataRegistry="*res://src/autoload/DataRegistry.gd"
+ViewSettings="*res://src/autoload/ViewSettings.gd"
 
 [display]
 
@@ -22,6 +29,11 @@ window/handheld/orientation=6
 
 pointing/emulate_touch_from_mouse=false
 pointing/emulate_mouse_from_touch=true
+
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="lots"
 
 [rendering]
 

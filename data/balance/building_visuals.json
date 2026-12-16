@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "notes": "레벨별 외형 규칙: GAME_DESIGN_DOCUMENT.md §7.2. floors[레벨-1] = 총 층수(1층 포함). 색상은 sRGB hex. MVP 건물의 최고층(오피스 L10 = 32층)은 초고층(6단계)·랜드마크보다 낮게 유지한다.",
+  "rules": { "premium_facade_level": 4, "rooftop_level": 5, "canopy_level": 7, "setback_level": 8, "crown_level": 10, "setback_ratio": 0.3, "setback_scale": 0.78 },
+  "visuals": {
+    "small_shop": {
+      "footprint_ratio": 0.82, "towers": 1, "floor_height": 3.4, "ground_floor_height": 4.2,
+      "floors": [1, 2, 2, 3, 3, 3, 4, 4, 5, 5],
+      "facade_base": "#D8C3A0", "facade_premium": "#CDBBA3", "ground_color": "#5B4A3E", "accent": "#C8553D",
+      "window_style": "punched", "window_spacing": 3.2, "storefront": true, "roof": "flat", "crown": "sign"
+    },
+    "multi_family": {
+      "footprint_ratio": 0.78, "towers": 1, "floor_height": 3.0, "ground_floor_height": 3.0,
+      "floors": [2, 3, 3, 4, 4, 5, 5, 6, 6, 7],
+      "facade_base": "#B5654A", "facade_premium": "#C9B8A6", "ground_color": "#8C5A44", "accent": "#3F5D7A",
+      "window_style": "punched", "window_spacing": 3.0, "storefront": false, "roof": "gable", "crown": "garden"
+    },
+    "officetel": {
+      "footprint_ratio": 0.72, "towers": 1, "floor_height": 3.2, "ground_floor_height": 4.5,
+      "floors": [3, 5, 6, 8, 9, 11, 12, 14, 15, 17],
+      "facade_base": "#9AA7B4", "facade_premium": "#B9C6D3", "ground_color": "#38414D", "accent": "#3E7BFA",
+      "window_style": "ribbon", "window_spacing": 3.0, "storefront": true, "roof": "flat", "crown": "lantern"
+    },
+    "apartment": {
+      "footprint_ratio": 0.75, "towers": 2, "floor_height": 2.9, "ground_floor_height": 3.6,
+      "floors": [4, 6, 8, 10, 12, 14, 16, 18, 21, 24],
+      "facade_base": "#E7E1D4", "facade_premium": "#E4DCCB", "ground_color": "#6E7782", "accent": "#2F7D6D",
+      "window_style": "punched", "window_spacing": 3.4, "storefront": false, "roof": "flat", "crown": "garden"
+    },
+    "office": {
+      "footprint_ratio": 0.62, "towers": 1, "floor_height": 3.6, "ground_floor_height": 6.0,
+      "floors": [5, 8, 11, 14, 17, 20, 23, 26, 29, 32],
+      "facade_base": "#5E7A96", "facade_premium": "#7FA7C9", "ground_color": "#2A3542", "accent": "#E8B04B",
+      "window_style": "curtain", "window_spacing": 3.0, "storefront": true, "roof": "flat", "crown": "spire"
+    }
+  }
+}
