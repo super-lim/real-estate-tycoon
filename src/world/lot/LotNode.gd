@@ -24,8 +24,15 @@ var _shape_node: CollisionShape3D
 var _frame: MeshInstance3D
 var _fill: MeshInstance3D
 var _sign: MeshInstance3D
+var _flag: MeshInstance3D
+var _build_root: Node3D
 var _building: MeshInstance3D
+var _scaffold: MeshInstance3D
+var _crane: Node3D
+var _crane_jib: Node3D
 var _label: Label3D
+var _owned := false
+var _confetti: CPUParticles3D
 
 
 func setup(id: String, data: Dictionary, center: Vector3, size: Vector2, front_dir: Vector3, font: Font = null) -> void:
@@ -71,11 +78,26 @@ func setup(id: String, data: Dictionary, center: Vector3, size: Vector2, front_d
 	_sign.rotation.y = atan2(front.x, front.z)
 	add_child(_sign)
 
+	_flag = MeshInstance3D.new()
+	_flag.mesh = _flag_mesh()
+	_flag.position = _sign.position
+	_flag.rotation.y = _sign.rotation.y
+	_flag.visible = false
+	add_child(_flag)
+
+	# 건물·비계·크레인은 정면 방향으로 회전된 루트 아래에 둔다 (로컬 +Z = 정면)
+	_build_root = Node3D.new()
+	_build_root.name = "BuildRoot"
+	_build_root.position.y = TOP_Y
+	_build_root.rotation.y = atan2(front.x, front.z)
+	add_child(_build_root)
 	_building = MeshInstance3D.new()
 	_building.name = "Building"
-	_building.position.y = TOP_Y
-	_building.rotation.y = atan2(front.x, front.z)
-	add_child(_building)
+	_build_root.add_child(_building)
+	_scaffold = MeshInstance3D.new()
+	_scaffold.name = "Scaffold"
+	_scaffold.visible = false
+	_build_root.add_child(_scaffold)
 
 	_label = Label3D.new()
 	_label.text = id
@@ -106,6 +128,18 @@ func setup(id: String, data: Dictionary, center: Vector3, size: Vector2, front_d
 	set_process(false)
 
 
+## 소유 여부 표시: 미소유 = 판매 표지판, 소유(빈 땅) = 회사 깃발
+func set_owned(owned: bool) -> void:
+	_owned = owned
+	_refresh_markers()
+
+
+func _refresh_markers() -> void:
+	var empty := _building.mesh == null
+	_sign.visible = not _owned and empty
+	_flag.visible = _owned and empty
+
+
 ## 건물 크기를 필지 로컬(정면 = +Z) 기준으로 변환: 정면이 ±X 면 가로·세로가 바뀐다.
 func building_lot_size() -> Vector2:
 	var inner := size_m - Vector2(MARGIN, MARGIN) * 2.0
@@ -114,13 +148,58 @@ func building_lot_size() -> Vector2:
 
 func show_building(mesh: Mesh, height: float) -> void:
 	_building.mesh = mesh
-	_sign.visible = mesh == null
+	_building.scale = Vector3.ONE
+	_scaffold.visible = false
+	_remove_crane()
+	_refresh_markers()
 	_set_collision_height(maxf(height, 2.0))
 	_label.position.y = maxf(height, 4.0) + 4.0
 
 
 func clear_building() -> void:
 	show_building(null, 0.0)
+
+
+## 공사 중 표시: 비계 + 타워크레인, 건물은 진행률에 따라 솟아오른다.
+func show_construction(mesh: Mesh, height: float) -> void:
+	show_building(mesh, height)
+	var aabb := mesh.get_aabb()
+	_scaffold.mesh = _scaffold_mesh(aabb)
+	_scaffold.visible = true
+	_crane = _make_crane(aabb)
+	_build_root.add_child(_crane)
+	set_construction_progress(0.0)
+
+
+func set_construction_progress(p: float) -> void:
+	_building.scale = Vector3(1.0, lerpf(0.05, 1.0, clampf(p, 0.0, 1.0)), 1.0)
+	if _crane_jib:
+		_crane_jib.rotation.y = sin(Time.get_ticks_msec() / 2600.0) * 0.9
+
+
+## 준공 연출: 비계 제거, 건물이 튀어 오르며 완성, 축하 파티클.
+func play_completion(mesh: Mesh, height: float) -> void:
+	var start_scale := _building.scale.y if _building.mesh != null else 0.05
+	show_building(mesh, height)
+	_building.scale = Vector3(1.0, start_scale, 1.0)
+	var tw := create_tween()
+	tw.tween_property(_building, "scale", Vector3.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _confetti == null:
+		_confetti = _make_confetti()
+		add_child(_confetti)
+	_confetti.position.y = height + 2.0
+	_confetti.restart()
+
+
+func is_under_construction() -> bool:
+	return _scaffold.visible
+
+
+func _remove_crane() -> void:
+	if _crane != null:
+		_crane.queue_free()
+		_crane = null
+		_crane_jib = null
 
 
 func has_building() -> bool:
@@ -172,6 +251,102 @@ static func _frame_mesh(inner: Vector2, t: float) -> ArrayMesh:
 	]:
 		MeshKit.box(st, b[0], b[1], Color.WHITE)
 	return st.commit()
+
+
+static func _flag_mesh() -> ArrayMesh:
+	var st := MeshKit.begin()
+	MeshKit.box(st, Vector3(0, TOP_Y, 0), Vector3(0.12, 3.4, 0.12), MeshKit.hex("#D9DEE5"))
+	MeshKit.box(st, Vector3(0.7, TOP_Y + 2.4, 0), Vector3(1.3, 0.9, 0.06), MeshKit.hex("#3E7BFA"))
+	MeshKit.box(st, Vector3(0.7, TOP_Y + 2.4, 0.04), Vector3(0.5, 0.3, 0.02), MeshKit.hex("#E8B04B"))
+	return MeshKit.commit(st)
+
+
+## 비계: 외곽 기둥 + 3m 간격 수평재
+static func _scaffold_mesh(aabb: AABB) -> ArrayMesh:
+	var st := MeshKit.begin()
+	var color := MeshKit.hex("#C98B2E")
+	var pad := 0.8
+	var x0 := aabb.position.x - pad
+	var x1 := aabb.end.x + pad
+	var z0 := aabb.position.z - pad
+	var z1 := aabb.end.z + pad
+	var h := aabb.end.y + 1.5
+	var t := 0.14
+	var poles: Array[Vector3] = []
+	for edge in [[Vector3(x0, 0, z0), Vector3(x1, 0, z0)], [Vector3(x1, 0, z0), Vector3(x1, 0, z1)], [Vector3(x1, 0, z1), Vector3(x0, 0, z1)], [Vector3(x0, 0, z1), Vector3(x0, 0, z0)]]:
+		var a: Vector3 = edge[0]
+		var b: Vector3 = edge[1]
+		var n := maxi(1, int(a.distance_to(b) / 4.0))
+		for i in n:
+			poles.append(a.lerp(b, float(i) / n))
+	for p in poles:
+		MeshKit.box(st, p, Vector3(t, h, t), color)
+	var y := 3.0
+	while y < h:
+		MeshKit.box(st, Vector3((x0 + x1) * 0.5, y, z0), Vector3(x1 - x0, t, t), color)
+		MeshKit.box(st, Vector3((x0 + x1) * 0.5, y, z1), Vector3(x1 - x0, t, t), color)
+		MeshKit.box(st, Vector3(x0, y, (z0 + z1) * 0.5), Vector3(t, t, z1 - z0), color)
+		MeshKit.box(st, Vector3(x1, y, (z0 + z1) * 0.5), Vector3(t, t, z1 - z0), color)
+		y += 3.0
+	return MeshKit.commit(st)
+
+
+func _make_crane(aabb: AABB) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Crane"
+	var h := aabb.end.y + 10.0
+	var yellow := MeshKit.hex("#E8B04B")
+	var dark := MeshKit.hex("#3A3F47")
+	var base := Vector3(aabb.position.x - 2.5, 0, aabb.position.z - 2.5)
+	var st := MeshKit.begin()
+	MeshKit.box(st, base, Vector3(1.2, h, 1.2), yellow)
+	MeshKit.box(st, base, Vector3(3.0, 0.8, 3.0), dark)
+	var mast := MeshInstance3D.new()
+	mast.mesh = MeshKit.commit(st)
+	root.add_child(mast)
+	_crane_jib = Node3D.new()
+	_crane_jib.position = base + Vector3(0, h, 0)
+	root.add_child(_crane_jib)
+	var reach := maxf(aabb.size.x, aabb.size.z) * 1.1 + 4.0
+	var jst := MeshKit.begin()
+	MeshKit.box(jst, Vector3(reach * 0.5, 0, 0), Vector3(reach, 0.9, 0.9), yellow)
+	MeshKit.box(jst, Vector3(-3.5, 0, 0), Vector3(7.0, 0.9, 0.9), yellow)
+	MeshKit.box(jst, Vector3(-6.0, -1.0, 0), Vector3(2.0, 1.8, 1.6), dark)
+	MeshKit.box(jst, Vector3(0.8, -1.6, 0.9), Vector3(1.6, 1.6, 1.4), MeshKit.hex("#DDE3EA", MeshKit.GLASS_DIM))
+	MeshKit.box(jst, Vector3(reach * 0.7, -6.0, 0), Vector3(0.08, 6.0, 0.08), dark)
+	var jib := MeshInstance3D.new()
+	jib.mesh = MeshKit.commit(jst)
+	_crane_jib.add_child(jib)
+	return root
+
+
+static func _make_confetti() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.amount = 48
+	p.lifetime = 1.8
+	p.explosiveness = 0.95
+	var m := BoxMesh.new()
+	m.size = Vector3(0.6, 0.6, 0.08)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.material = mat
+	p.mesh = m
+	p.direction = Vector3.UP
+	p.spread = 60.0
+	p.initial_velocity_min = 10.0
+	p.initial_velocity_max = 18.0
+	p.gravity = Vector3(0, -14, 0)
+	p.angular_velocity_min = -360.0
+	p.angular_velocity_max = 360.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color("#E8B04B"))
+	ramp.set_color(1, Color("#3E7BFA"))
+	ramp.add_point(0.5, Color("#2FBF71"))
+	p.color_initial_ramp = ramp
+	return p
 
 
 static func _sign_mesh() -> ArrayMesh:

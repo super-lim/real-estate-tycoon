@@ -205,9 +205,10 @@ Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 �
 ## 10. 저장 (MVP)
 
 - 경로: `user://save/slot_0.json` (+ 직전 저장본 `.bak` 유지)
-- 원자적 저장: 임시 파일에 쓰고 → 검증 → 교체
-- `version` 필드 + 마이그레이션 함수 체인 (`migrate_v1_to_v2` …)
-- 자동 저장: 커맨드 성공 후 디바운스(2초), 앱 백그라운드 전환(`NOTIFICATION_APPLICATION_PAUSED`), 웹 `visibilitychange`
+- 저장 순서: 기존 본 파일이 정상이면 `.bak`으로 복사 → 본 파일에 직접 기록. 불러올 때 본 파일이 손상됐으면 `.bak` 사용
+  - 임시 파일 + 이름 변경 방식은 쓰지 않는다: Godot 웹은 **파일을 닫을 때만** IndexedDB 동기화를 예약하므로 이름 변경은 반영되지 않는다 (3단계에서 실측)
+- `version` 필드 + 마이그레이션 함수 체인 (`SaveCodec`, 현재 version 1)
+- 자동 저장: 커맨드 성공 직후, 완공 등 상태 변화 시, 창 닫기·앱 일시정지·포커스 이탈 시
 - 웹 빌드에서 `user://`는 IndexedDB에 저장됨 (브라우저 데이터 삭제 시 소실 → 클라우드 저장 필요성 안내)
 
 ---
@@ -248,23 +249,36 @@ Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 �
 
 ---
 
-## 14. 구현 현황 (2단계 기준)
+## 14. 구현 현황 (3단계 기준)
 
 ### 오토로드 (순서 중요: 위가 먼저 생성됨)
 | 이름 | 파일 | 역할 |
 |------|------|------|
-| EventBus | `src/autoload/EventBus.gd` | `lot_hovered`, `lot_selected`, `selection_cleared`, `dev_message`, `dev_preview_changed` |
+| EventBus | `src/autoload/EventBus.gd` | `lot_hovered`, `lot_selected`, `selection_cleared`, `state_changed`, `game_event(event)`, `toast(text, kind)` |
 | DataRegistry | `src/autoload/DataRegistry.gd` | `GameData` 로드·검증 (오류는 push_error) |
+| GameClock | `src/autoload/GameClock.gd` | `TrustedClock` 래퍼: `now()`, 역행 감지, 개발용 시간 이동(디버그 빌드만) |
+| SaveService | `src/autoload/SaveService.gd` | 저장·불러오기·`.bak` 복구, `--save-slot=` 로 슬롯 변경 |
+| GameService | `src/autoload/GameService.gd` | 게임 상태 단일 소유자. `execute(cmd)` → 백엔드 실행 → 이벤트 → 저장. 0.5초마다 `tick` (완공 판정) |
 | ViewSettings | `src/autoload/ViewSettings.gd` | 그래픽 품질·시간대 (DataRegistry 사용 → 반드시 뒤에 위치) |
+
+### 상태 변경 흐름 (3단계)
+UI 버튼 → `GameService.execute({"type": "buy_lot", "lot_id": ...})` → `LocalBackend` → `CommandProcessor.execute` (검증 → 적용) →
+`EventBus.game_event` / `state_changed` → `City`(3D 동기화)·`TopBar`·`LotPanel`·`ToastStack` 갱신 → `SaveService.save_state`.
+버튼 활성화 여부는 `GameService.check(cmd)`(검증만)로 판단하고, 불가 사유(`ErrorCodes`의 한국어 메시지)를 버튼 아래 표시한다.
+world·ui는 서로 직접 참조하지 않는다.
 
 ### 주요 클래스
 | 계층 | 클래스 | 파일 |
 |------|--------|------|
-| core | `GameData`, `CityLayout`, `JsonData`, `Format` | `src/core/data`, `src/core/util` |
+| core | `GameData`, `CityLayout`, `JsonData`, `SaveCodec`, `Format` | `src/core/data`, `src/core/util` |
+| core/models | `PlayerState`, `LotState`, `BuildingState` | `src/core/models` |
+| core/sim | `RentMath`, `Progression`, `TrustedClock` | `src/core/sim` |
+| core/commands | `CommandProcessor`, `CommandResult`, `ErrorCodes` | `src/core/commands` |
+| net | `GameBackend`(인터페이스), `LocalBackend` | `src/net` |
 | world/render | `MeshKit`(프리미티브), `CityMaterials`(공유 머티리얼), `BuildingVisualBuilder` | `src/world/render` |
 | world/city | `City`(조립), `CityGrid`(외곽 확장), `CityMeshBuilder`, `PropScatter`, `CityEnvironment` | `src/world/city` |
 | world | `LotNode`, `CameraRig`, `SelectionController` | `src/world/lot`, `src/world/camera` |
-| ui | `UiTokens`, `AppTheme`, `DebugOverlay` | `src/ui` |
+| ui | `UiTokens`, `AppTheme`, `GameHud`, `TopBar`, `ToastStack`, `LotPanel`, `DebugOverlay` | `src/ui` |
 | dev | `DevCommandLine` (자동 검증용 명령줄 옵션) | `src/dev` |
 
 ### 렌더링 구조
@@ -280,9 +294,9 @@ Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 �
 ### 테스트·도구
 | 명령 | 내용 |
 |------|------|
-| `tools/run_tests.sh` | 단위 테스트(`tests/unit`) + 입력 통합 테스트(`tests/integration/input_test.gd`) |
+| `tools/run_tests.sh` | 단위 테스트(`tests/unit`) + 모든 통합 테스트(`tests/integration/*.gd`, 각자 별도 저장 슬롯) |
 | `tools/smoke_test.sh` | 메인 씬을 헤드리스로 60프레임 실행, 스크립트 오류 검사 |
-| `tools/screenshot.sh out.png [--tod= --quality= --cam= --preview= --select=]` | Xvfb 에서 실제 렌더링 후 캡처 (Linux) |
+| `tools/screenshot.sh out.png [--newgame --cash= --do=buy:LOT,build:LOT:type,advance:초 --tod= --quality= --cam= --select=]` | Xvfb 에서 실제 렌더링 후 캡처 (Linux) |
 | `tools/export_web.sh [debug\|release]` | `build/web/` 웹 빌드 |
 
 **주의 (Godot 동작)**: `godot -s 스크립트`로 실행하는 스크립트는 오토로드 등록 **전에** 컴파일된다.

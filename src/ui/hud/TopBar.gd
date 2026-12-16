@@ -1,0 +1,44 @@
+class_name TopBar
+extends PanelContainer
+## 상단 자산 바: 회사 등급 · 현금 · 총자산 · 건설 슬롯.
+
+var _grade: Label
+var _cash: Label
+var _assets: Label
+var _jobs: Label
+
+
+func _ready() -> void:
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 28)
+	add_child(row)
+	_grade = _stat(row, "회사 등급", "StatValue")
+	_cash = _stat(row, "현금", "MoneyLabel")
+	_assets = _stat(row, "총자산", "StatValue")
+	_jobs = _stat(row, "건설 슬롯", "StatValue")
+	EventBus.state_changed.connect(refresh)
+	refresh()
+
+
+func _stat(parent: Control, caption: String, variation: String) -> Label:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	parent.add_child(box)
+	var c := Label.new()
+	c.text = caption
+	c.theme_type_variation = "CaptionLabel"
+	box.add_child(c)
+	var v := Label.new()
+	v.theme_type_variation = variation
+	box.add_child(v)
+	return v
+
+
+func refresh() -> void:
+	var s: PlayerState = GameService.state
+	var d: GameData = DataRegistry.data
+	_grade.text = str(Progression.grade_info(d, s.company_grade).get("name", ""))
+	_cash.text = "₩ " + Format.thousands(s.cash)
+	_assets.text = "₩ " + Format.money_short(GameService.total_assets())
+	_jobs.text = "%d / %d" % [s.active_jobs(), int(d.economy.get("max_concurrent_jobs", 1))]

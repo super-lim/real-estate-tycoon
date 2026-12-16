@@ -82,6 +82,19 @@ total_assets        = cash + Σ asset_value
 | book_value_ratio | 0.90 | |
 | max_concurrent_jobs | 2 | 동시 건설/업그레이드 슬롯 (유료 +1 가능) |
 
+### 회사 등급 (`company_grades`, v0.1 — 3단계 구현)
+
+총자산 = 현금 + 토지 가치 + 건물 가치(누적 투자 × book_value_ratio). 등급은 올라가기만 한다.
+
+| 등급 | 이름 | 필요 총자산 |
+|------|------|-----------:|
+| 1 | 개인 투자자 | 0 |
+| 2 | 소형 개발사 | 250,000 |
+| 3 | 중견 개발사 | 2,000,000 |
+| 4 | 대형 개발사 | 15,000,000 |
+| 5 | 종합 디벨로퍼 | 100,000,000 |
+| 6 | 도시개발 그룹 | 800,000,000 |
+
 ## 5. MVP 건물 5종 (`data/balance/buildings.json`, v0.1)
 
 토지비는 필지 데이터로 분리. 건설비 = 원안 합계 − 대표 필지 가격.
@@ -157,4 +170,5 @@ total_assets        = cash + Σ asset_value
 
 | 버전 | 날짜 | 내용 |
 |------|------|------|
+| v0.1 | 2026-12-16 | 3단계: 회사 등급 표(`company_grades`) 추가 |
 | v0.1 | 2026-12-16 | 최초 가설 작성 (원안 비용 유지, rent_time_scale 60 제안 → 사용자 확정). `data/balance/economy.json`, `buildings.json`, `lots.json`에 반영 |

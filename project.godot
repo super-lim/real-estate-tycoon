@@ -15,6 +15,9 @@ run/main_scene="res://src/main/Main.tscn"
 
 EventBus="*res://src/autoload/EventBus.gd"
 DataRegistry="*res://src/autoload/DataRegistry.gd"
+GameClock="*res://src/autoload/GameClock.gd"
+SaveService="*res://src/autoload/SaveService.gd"
+GameService="*res://src/autoload/GameService.gd"
 ViewSettings="*res://src/autoload/ViewSettings.gd"
 
 [display]

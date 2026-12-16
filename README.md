@@ -21,7 +21,9 @@
 2. **프로젝트 받기**: GitHub 저장소를 연결한 뒤 `git clone <저장소 주소>` 또는 GitHub에서 *Code → Download ZIP*.
 3. Godot 실행 → **Import** → 이 폴더의 `project.godot` 선택 → *Import & Edit*.
 4. 오른쪽 위 ▶ (F5)로 실행한다. 구도심 3D 도시가 나타난다.
-5. 건물 단계 비교: `src/world/showcase/BuildingShowcase.tscn`을 열고 **F6**(현재 씬 실행).
+5. 필지를 클릭 → **매입하기** → 건물 카드에서 **건설 시작**. 공사 시간이 지나면 완공된다 (게임을 꺼도 진행).
+   진행 상황은 자동 저장된다. 처음부터 하려면 F3 오버레이의 **새 게임 (개발용)**.
+6. 건물 단계 비교: `src/world/showcase/BuildingShowcase.tscn`을 열고 **F6**(현재 씬 실행).
 
 ### 조작법
 | 동작 | PC | 터치 |
@@ -31,11 +33,10 @@
 | 줌 | 휠 / +·− | 핀치 |
 | 필지 선택 / 해제 | 클릭 / Esc 또는 빈 곳 클릭 | 탭 |
 | 시간대 · 그래픽 품질 · 오버레이 | T · G · F3 | 왼쪽 위 버튼 |
-| (개발용) 선택 필지 건물 미리보기 | 1~5 종류, [ ] 레벨, 0 제거 | — |
 
 ## 테스트
 ```bash
-tools/run_tests.sh      # 단위 + 입력 통합 테스트
+tools/run_tests.sh      # 단위 + 통합 테스트 (입력, 게임플레이)
 tools/smoke_test.sh     # 메인 씬 헤드리스 실행 점검
 ```
 Windows에서는 Git Bash로 실행하거나, `godot --headless --path . -s tests/run_tests.gd`를 직접 실행한다.
@@ -44,6 +45,11 @@ Windows에서는 Git Bash로 실행하거나, `godot --headless --path . -s test
 1. Godot 에디터 → 편집기 → **내보내기 템플릿 관리** → 다운로드 및 설치 (최초 1회)
 2. `tools/export_web.sh` 또는 에디터 → 프로젝트 → 내보내기 → Web
 3. `cd build/web && python3 -m http.server 8060` → 브라우저에서 http://localhost:8060
+
+## 스크린샷 (3단계)
+| 공사 중 (비계·크레인, 진행률) | 완공 후 운영 중 |
+|----|----|
+| ![construction](docs/screenshots/phase3_construction.png) | ![completed](docs/screenshots/phase3_completed.png) |
 
 ## 스크린샷 (2단계)
 | 낮 | 밤 | 건물 레벨 비교 |

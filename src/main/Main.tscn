@@ -1,13 +1,17 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/world/city/City.gd" id="1_city"]
 [ext_resource type="Script" path="res://src/ui/hud/DebugOverlay.gd" id="2_overlay"]
 [ext_resource type="Script" path="res://src/dev/DevCommandLine.gd" id="3_dev"]
+[ext_resource type="Script" path="res://src/ui/hud/GameHud.gd" id="4_hud"]
 
 [node name="Main" type="Node"]
 
 [node name="City" type="Node3D" parent="."]
 script = ExtResource("1_city")
+
+[node name="GameHud" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
 
 [node name="DebugOverlay" type="CanvasLayer" parent="."]
 script = ExtResource("2_overlay")

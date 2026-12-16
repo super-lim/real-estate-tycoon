@@ -1,14 +1,17 @@
 class_name DevCommandLine
 extends Node
 ## 개발·자동 검증용 명령줄 옵션 (godot ... -- --옵션). 디버그 빌드에서만 동작.
-##   --tod=day|evening|night      시간대
-##   --quality=low|medium|high    그래픽 품질
+##   --save-slot=이름              저장 슬롯 (SaveService 가 처리)
+##   --newgame                     저장 삭제 후 새 게임
+##   --cash=N                      현금 설정
+##   --do=buy:LOT,build:LOT:type,advance:SEC,...   실제 게임 커맨드를 순서대로 실행
+##   --tod=day|evening|night       시간대
+##   --quality=low|medium|high     그래픽 품질
 ##   --cam=yaw,pitch,distance[,x,z]
-##   --preview=LOT:type:level[,LOT:type:level...]
 ##   --select=LOT
-##   --screenshot=/abs/path.png   지정 프레임 후 화면 저장하고 종료
-##   --frames=N                   스크린샷까지 대기 프레임 (기본 20)
-##   --quit-after-frames=N        스크린샷 없이 N 프레임 후 종료 (스모크 테스트)
+##   --screenshot=/abs/path.png    지정 프레임 후 화면 저장하고 종료
+##   --frames=N                    스크린샷까지 대기 프레임 (기본 20)
+##   --quit-after-frames=N         스크린샷 없이 N 프레임 후 종료 (스모크 테스트)
 
 var _args: Dictionary = {}
 
@@ -28,19 +31,30 @@ func _ready() -> void:
 func _run() -> void:
 	await get_tree().process_frame
 	var city: City = get_tree().get_first_node_in_group("city")
+	if _args.has("newgame"):
+		GameService.new_game()
+	if _args.has("cash"):
+		GameService.dev_set_cash(int(_args.cash))
+	if _args.has("do"):
+		for step in str(_args["do"]).split(","):
+			var p := step.split(":")
+			var r: CommandResult = null
+			match p[0]:
+				"buy":
+					r = GameService.execute({"type": "buy_lot", "lot_id": p[1]})
+				"build":
+					r = GameService.execute({"type": "start_construction", "lot_id": p[1], "building_type": p[2]})
+				"advance":
+					GameService.dev_advance(int(p[1]))
+			if r != null and not r.ok:
+				push_warning("DevCommandLine: %s → %s" % [step, r.message()])
+			await get_tree().process_frame
 	if _args.has("quality"):
 		ViewSettings.set_quality(_args.quality)
 	if _args.has("tod") and city:
 		ViewSettings.time_of_day = _args.tod
 		city.environment_node.set_time_of_day(_args.tod, false)
 		ViewSettings.time_of_day_changed.emit(_args.tod)
-	if _args.has("preview") and city:
-		for spec in str(_args.preview).split(","):
-			var p := spec.split(":")
-			if p.size() == 3:
-				var err := city.preview_building(p[0], p[1], int(p[2]))
-				if err != "":
-					push_warning(err)
 	if _args.has("select") and city:
 		city.selection.select(_args.select)
 	if _args.has("cam") and city:

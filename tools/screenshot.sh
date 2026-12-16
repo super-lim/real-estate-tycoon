@@ -10,4 +10,4 @@ SIZE="${SIZE:-1280x720}"
 SCENE_ARG=()
 if [ -n "${SCENE:-}" ]; then SCENE_ARG=("$SCENE"); fi
 xvfb-run -a -s "-screen 0 ${SIZE}x24" "$GODOT" --path . --rendering-driver opengl3 --audio-driver Dummy \
-  --resolution "$SIZE" "${SCENE_ARG[@]}" -- --screenshot="$OUT" "$@" 2>&1 | grep -E "SCRIPT ERROR|ERROR|screenshot" | grep -v alsa
+  --resolution "$SIZE" "${SCENE_ARG[@]}" -- --save-slot=screenshot --screenshot="$OUT" "$@" 2>&1 | grep -E "SCRIPT ERROR|ERROR|screenshot" | grep -v alsa

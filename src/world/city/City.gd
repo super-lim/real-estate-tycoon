@@ -23,8 +23,8 @@ var _trees: MultiMeshInstance3D
 var _lamps: MultiMeshInstance3D
 var _hovered := ""
 var _selected := ""
-## 개발용 건물 미리보기: lot_id -> { type, level }
-var _previews: Dictionary = {}
+var _visual_keys: Dictionary = {}  # lot_id -> 마지막으로 그린 상태 키
+var _ready_done := false
 
 
 func _ready() -> void:
@@ -74,7 +74,10 @@ func _ready() -> void:
 	EventBus.lot_selected.connect(_on_lot_selected)
 	EventBus.selection_cleared.connect(_on_selection_cleared)
 	ViewSettings.quality_changed.connect(func(_p: String) -> void: apply_quality())
+	EventBus.state_changed.connect(sync_from_state)
 	apply_quality()
+	sync_from_state()
+	_ready_done = true
 
 
 func apply_quality() -> void:
@@ -92,53 +95,50 @@ func apply_quality() -> void:
 		mmi.cast_shadow = shadows
 
 
-## 개발용: 필지에 건물 외형을 미리 표시. 오류 메시지를 반환 ("" = 성공).
-## 실제 건설은 3단계에서 GameService 커맨드로 구현된다.
-func preview_building(lot_id: String, building_type: String, level: int) -> String:
-	var lot: LotNode = lots.get(lot_id)
-	if lot == null:
-		return "알 수 없는 필지: %s" % lot_id
-	if building_type == "":
-		_previews.erase(lot_id)
+## 게임 상태 → 필지 비주얼 동기화. 비주얼 키가 바뀐 필지만 메시를 다시 만든다.
+func sync_from_state() -> void:
+	for id in lots:
+		_sync_lot(id)
+
+
+func _sync_lot(lot_id: String) -> void:
+	var lot: LotNode = lots[lot_id]
+	var ls: LotState = GameService.state.get_lot(lot_id)
+	var key := "none"
+	if ls != null:
+		key = "owned"
+		if ls.building != null:
+			key = "%s:%s:%d" % ["c" if ls.building.is_busy() else "o", ls.building.building_type, ls.building.level]
+	var prev: String = _visual_keys.get(lot_id, "")
+	if key == prev:
+		return
+	_visual_keys[lot_id] = key
+	lot.set_owned(ls != null)
+	if ls == null or ls.building == null:
 		lot.clear_building()
-		EventBus.dev_preview_changed.emit(lot_id, "", 0)
-		return ""
-	var allowed: Array = lot.lot_data.get("allowed_types", [])
-	if not allowed.has(building_type):
-		return "%s 에는 %s 을(를) 지을 수 없습니다" % [lot_id, data.get_building(building_type).get("name", building_type)]
-	level = clampi(level, 1, int(lot.lot_data.get("max_level", 10)))
-	var result := BuildingVisualBuilder.build(data.get_visual(building_type), data.visual_rules, level, lot.building_lot_size(), lot_id.hash())
-	lot.show_building(result.mesh, result.height)
-	_previews[lot_id] = {"type": building_type, "level": level}
-	EventBus.dev_preview_changed.emit(lot_id, building_type, level)
-	return ""
-
-
-func get_preview(lot_id: String) -> Dictionary:
-	return _previews.get(lot_id, {})
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not OS.is_debug_build() or not event.pressed or event.echo or _selected == "":
 		return
-	var key: int = event.physical_keycode
-	var current := get_preview(_selected)
-	var msg := ""
-	if key >= KEY_1 and key <= KEY_5:
-		var idx := key - KEY_1
-		if idx < data.building_order.size():
-			msg = preview_building(_selected, data.building_order[idx], int(current.get("level", 1)))
-	elif key == KEY_BRACKETRIGHT and not current.is_empty():
-		msg = preview_building(_selected, current.type, current.level + 1)
-	elif key == KEY_BRACKETLEFT and not current.is_empty():
-		msg = preview_building(_selected, current.type, current.level - 1)
-	elif key == KEY_0 or key == KEY_DELETE:
-		msg = preview_building(_selected, "", 0)
+	var b := ls.building
+	var result := BuildingVisualBuilder.build(data.get_visual(b.building_type), data.visual_rules, b.level, lot.building_lot_size(), lot_id.hash())
+	if b.is_busy():
+		lot.show_construction(result.mesh, result.height)
+	elif prev.begins_with("c:") and _ready_done:
+		lot.play_completion(result.mesh, result.height)
 	else:
-		return
-	get_viewport().set_input_as_handled()
-	if msg != "":
-		EventBus.dev_message.emit(msg)
+		lot.show_building(result.mesh, result.height)
+
+
+func _process(_delta: float) -> void:
+	var now := GameClock.now_precise()
+	for id in lots:
+		var lot: LotNode = lots[id]
+		if not lot.is_under_construction():
+			continue
+		var ls: LotState = GameService.state.get_lot(id)
+		if ls == null or ls.building == null:
+			continue
+		var b := ls.building
+		var total := maxf(float(b.job_ends_at - b.job_started_at), 1.0)
+		lot.set_construction_progress((now - b.job_started_at) / total)
 
 
 func _on_lot_hovered(lot_id: String) -> void:

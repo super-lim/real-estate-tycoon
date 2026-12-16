@@ -76,14 +76,6 @@ func _run() -> void:
 		_check(_vs().quality != before_quality, "quality button cycles preset")
 		_check(city._selected == "OLD-05", "clicking UI does not select/deselect lots")
 
-	# 8) 개발용 미리보기 키
-	await _key(KEY_3)
-	_check(city.lots["OLD-05"].has_building(), "key 3 previews officetel on OLD-05")
-	await _key(KEY_BRACKETRIGHT)
-	_check(int(city.get_preview("OLD-05").get("level", 0)) == 2, "] raises preview level")
-	await _key(KEY_5)
-	_check(city.get_preview("OLD-05").get("type", "") == "officetel", "office not allowed on OLD-05 (unchanged)")
-
 	# 9) 빈 곳 클릭 = 선택 해제, Esc = 선택 해제
 	await _click(_screen_of_world(Vector3(-75, 0, -50)))  # 교차로
 	_check(city._selected == "", "click on road clears selection")

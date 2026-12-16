@@ -1,0 +1,30 @@
+class_name LotState
+extends RefCounted
+## 플레이어가 보유한 필지 하나.
+
+var lot_id: String = ""
+var purchased_at: int = 0
+var purchase_price: int = 0
+var building: BuildingState = null
+
+
+func is_empty() -> bool:
+	return building == null
+
+
+func to_dict() -> Dictionary:
+	return {
+		"lot_id": lot_id, "purchased_at": purchased_at, "purchase_price": purchase_price,
+		"building": building.to_dict() if building != null else null,
+	}
+
+
+static func from_dict(d: Dictionary) -> LotState:
+	var l := LotState.new()
+	l.lot_id = str(d.get("lot_id", ""))
+	l.purchased_at = int(d.get("purchased_at", 0))
+	l.purchase_price = int(d.get("purchase_price", 0))
+	var b = d.get("building")
+	if b is Dictionary:
+		l.building = BuildingState.from_dict(b)
+	return l

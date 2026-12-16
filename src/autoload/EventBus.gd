@@ -7,7 +7,10 @@ signal lot_hovered(lot_id: String)
 signal lot_selected(lot_id: String)
 ## 선택 해제
 signal selection_cleared
-## 개발용 메시지 (디버그 오버레이에 표시)
-signal dev_message(text: String)
-## 개발용 건물 미리보기 변경 (building_type "" = 제거)
-signal dev_preview_changed(lot_id: String, building_type: String, level: int)
+
+## 게임 상태가 바뀜 (커맨드 성공, 시간 경과 처리, 불러오기)
+signal state_changed
+## 게임 이벤트 (CommandResult.events / tick 이벤트). 예: {"type": "construction_completed", "lot_id": ...}
+signal game_event(event: Dictionary)
+## 짧은 알림. kind: "info" | "success" | "error"
+signal toast(text: String, kind: String)

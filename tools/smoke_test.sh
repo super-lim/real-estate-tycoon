@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
-out="$("$GODOT" --headless --path . -- --quit-after-frames="${1:-60}" 2>&1)"
+out="$("$GODOT" --headless --path . -- --save-slot=test_smoke --quit-after-frames="${1:-60}" 2>&1)"
 echo "$out" | grep -vE "^$"
 if echo "$out" | grep -qE "SCRIPT ERROR|^ERROR:"; then
   echo "✗ smoke test failed"; exit 1

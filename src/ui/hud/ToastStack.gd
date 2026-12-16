@@ -1,0 +1,65 @@
+class_name ToastStack
+extends VBoxContainer
+## 화면 상단 중앙의 짧은 알림 목록. EventBus.toast 와 게임 이벤트를 문장으로 표시한다.
+
+const DURATION := 3.0
+const MAX_TOASTS := 4
+const KIND_COLORS := {"info": UiTokens.TEXT_PRIMARY, "success": UiTokens.POSITIVE, "error": UiTokens.NEGATIVE}
+
+
+func _ready() -> void:
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	alignment = BoxContainer.ALIGNMENT_BEGIN
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", 6)
+	EventBus.toast.connect(show_toast)
+	EventBus.game_event.connect(_on_game_event)
+	_show_offline_summary.call_deferred()
+
+
+func show_toast(text: String, kind: String = "info") -> void:
+	while get_child_count() >= MAX_TOASTS:
+		var old := get_child(0)
+		remove_child(old)
+		old.queue_free()
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", KIND_COLORS.get(kind, UiTokens.TEXT_PRIMARY))
+	panel.add_child(l)
+	add_child(panel)
+	var tw := panel.create_tween()
+	tw.tween_interval(DURATION)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(panel.queue_free)
+
+
+static func describe(e: Dictionary, data: GameData) -> Array:
+	var bname := str(data.get_building(str(e.get("building_type", ""))).get("name", ""))
+	match str(e.get("type", "")):
+		"lot_purchased":
+			return ["필지 %s 매입 완료 (₩%s)" % [e.lot_id, Format.thousands(int(e.price))], "success"]
+		"construction_started":
+			return ["%s 착공 — %s" % [bname, e.lot_id], "info"]
+		"construction_completed":
+			return ["%s 준공! (%s)" % [bname, e.lot_id], "success"]
+		"grade_up":
+			return ["회사 등급 상승: %s" % Progression.grade_info(data, int(e.grade)).get("name", ""), "success"]
+	return []
+
+
+func _on_game_event(e: Dictionary) -> void:
+	var t := describe(e, DataRegistry.data)
+	if not t.is_empty():
+		show_toast(t[0], t[1])
+
+
+func _show_offline_summary() -> void:
+	var done := 0
+	for e in GameService.offline_events:
+		if e.get("type") == "construction_completed":
+			done += 1
+	if done > 0:
+		show_toast("부재 중 건물 %d채가 준공되었습니다" % done, "success")

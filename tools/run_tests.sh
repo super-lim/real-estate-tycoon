@@ -6,9 +6,10 @@ cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
 "$GODOT" --headless --path . --import >/dev/null 2>&1   # class_name 캐시 갱신
 status=0
-for suite in tests/run_tests.gd tests/integration/input_test.gd; do
+for suite in tests/run_tests.gd tests/integration/*.gd; do
   echo "=== $suite"
-  out="$("$GODOT" --headless --path . -s "$suite" 2>&1)"
+  # 통합 테스트는 전용 저장 슬롯을 사용해 실제 저장을 건드리지 않는다
+  out="$("$GODOT" --headless --path . -s "$suite" -- --save-slot=test_$(basename "$suite" .gd) 2>&1)"
   code=$?
   echo "$out" | grep -vE "^$|^Godot Engine"
   if [ $code -ne 0 ] || echo "$out" | grep -q "SCRIPT ERROR"; then
