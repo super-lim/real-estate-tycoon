@@ -1,0 +1,247 @@
+# TECHNICAL_ARCHITECTURE.md
+
+REAL ESTATE TYCOON : CITY EMPIRE — 기술 아키텍처
+최종 갱신: 2026-12-16 · 상태: **설계 확정 대기 (사용자 승인 전)**
+
+---
+
+## 1. 핵심 기술 결정 (Decision Log)
+
+| # | 결정 | 이유 | 대안 / 재검토 시점 |
+|---|------|------|-------------------|
+| D-01 | **Godot 4.5.1 stable**, GDScript only | 최신 안정판. C#은 Godot 4 웹 내보내기 미지원 → 웹 출시를 위해 GDScript 고정 | 4.6 안정판 출시 시 업그레이드 검토 |
+| D-02 | **렌더러: GL Compatibility (전 플랫폼 공통)** | 웹은 WebGL2(Compatibility)만 지원. 한 가지 렌더러로 통일하면 "웹에서만 다르게 보이는" 문제를 원천 차단. 로우폴리 스타일라이즈드 그래픽에는 충분 | 네이티브 앱 출시 시 Mobile 렌더러로 고품질 옵션 추가 검토 (10단계) |
+| D-03 | **로직/표현 완전 분리**: `src/core`는 Node·씬에 의존하지 않는 순수 GDScript(RefCounted) | 헤드리스 자동 테스트 가능, 서버 측 재구현(검증) 시 1:1 대응 가능 | — |
+| D-04 | **모든 밸런스 수치는 `data/balance/*.json`** | 하드코딩 금지 원칙. JSON은 Godot·Supabase(TypeScript/SQL) 양쪽에서 동일하게 읽을 수 있음 | Godot Resource(.tres)는 서버에서 못 읽으므로 배제 |
+| D-05 | **커맨드 패턴**: 모든 경제 행동은 `Command`(BuyLot, StartConstruction, …)로 표현하고 `GameService`가 검증·실행 | 지금은 로컬에서 실행, 나중에 같은 커맨드를 서버 RPC로 전송만 하면 됨 → 서버 전환 비용 최소화 | — |
+| D-06 | **시간 기반(타임스탬프) 시뮬레이션**, 틱 누적 방식 금지 | "건설 종료 시각", "마지막 정산 시각"만 저장 → 오프라인 수익과 온라인 수익이 같은 공식. 서버 검증이 쉬움 | — |
+| D-07 | **화폐는 int(64-bit)** | float 오차로 인한 돈 복사/소실 방지. GDScript int는 64비트(최대 9.2×10¹⁸) | — |
+| D-08 | **시간 출처 추상화 (`GameClock`)** | 로컬 모드: 시스템 시각 + 역행 감지. 서버 모드: 서버 시각 오프셋. 클라이언트 시각만으로 보상 확정 금지 | — |
+| D-09 | **3D 에셋: 모듈형 키트** (층·외벽·지붕 파츠 조합) + 팔레트 텍스처 1장 공유 | 건물 12종 × 10레벨 = 120개 모델을 만들지 않고 파츠 조합으로 생성. 머티리얼 공유로 드로우콜 절감 | MVP는 코드 생성 메시로 시작 → 4~7단계에서 Blender/CC0 키트 .glb로 교체 |
+| D-10 | **백엔드: Supabase** (Auth + Postgres + RLS + RPC + Edge Functions) | 1인 개발에 적합한 관리형 서비스. 경제 거래는 Postgres RPC(원자적 트랜잭션), 영수증 검증은 Edge Function(비밀키 보관) | — |
+| D-11 | **자체 경량 테스트 러너** (`tests/run_tests.gd`) | 외부 애드온 의존 없이 `godot --headless`로 CI 실행 가능 | 테스트 규모가 커지면 GUT(MIT) 도입 검토 |
+| D-12 | **로컬라이제이션: 한국어 기본, 문자열 키 사용** (Godot TranslationServer + CSV) | UI에 한국어를 직접 박지 않아야 영어 출시가 쉬움 | — |
+
+---
+
+## 2. 계층 구조
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Presentation (Node/Scene)                                    │
+│  src/world  : 3D 도시, 카메라, 토지/건물 비주얼, 선택       │
+│  src/ui     : HUD, 패널, 테마, 컴포넌트                      │
+│      ▲ 시그널(EventBus) 구독만 / 커맨드 발행만               │
+├──────┼───────────────────────────────────────────────────────┤
+│ Application (Autoload 싱글톤)                                │
+│  GameService : 커맨드 수신 → Backend로 전달 → 상태 갱신 알림 │
+│  GameClock   : 신뢰 가능한 현재 시각                         │
+│  EventBus    : 전역 시그널                                   │
+│  SaveService : 로컬 저장/불러오기 (버전·마이그레이션)        │
+│  DataRegistry: JSON 로드 + 스키마 검증                       │
+├──────┼───────────────────────────────────────────────────────┤
+│ Backend 인터페이스 (src/net)                                 │
+│  LocalBackend    : core 규칙을 로컬에서 실행 (MVP)           │
+│  SupabaseBackend : 같은 커맨드를 서버 RPC로 전송 (8단계)     │
+├──────┼───────────────────────────────────────────────────────┤
+│ Core (순수 로직, Node 의존 0) src/core                       │
+│  models   : PlayerState, LotState, BuildingState, Wallet …   │
+│  sim      : RentCalculator, ConstructionRules, Valuation …   │
+│  commands : 커맨드 정의 + 검증 → Result(ok/err, delta)       │
+│  data     : 밸런스 데이터 타입                               │
+└──────────────────────────────────────────────────────────────┘
+        ▲ 읽기 전용
+   data/balance/*.json   ←── 서버(Supabase)도 같은 파일을 사용
+```
+
+**의존성 규칙 (위반 금지)**
+1. `core`는 `world`/`ui`/`autoload`/`net`을 참조하지 않는다.
+2. `ui`와 `world`는 상태를 직접 수정하지 않는다. `GameService.execute(command)`만 호출한다.
+3. `world`(3D)와 `ui`(2D)는 서로를 직접 참조하지 않는다. `EventBus`로 통신한다 (예: `lot_selected(lot_id)`).
+4. 수치는 오직 `DataRegistry`를 통해서만 얻는다.
+
+---
+
+## 3. 폴더 구조
+
+```
+real-estate-tycoon/
+├─ project.godot
+├─ *.md                       # 프로젝트 문서 (루트)
+├─ docs/                      # 보조 문서 (UI/UX 디자인 시스템 등)
+├─ data/
+│  ├─ balance/                # economy.json, buildings.json, districts.json,
+│  │                          # lots.json, construction_firms.json, quests.json …
+│  └─ products/               # 상점 상품 정의 (플랫폼별 SKU 매핑)
+├─ src/
+│  ├─ core/{models,sim,commands,data}
+│  ├─ autoload/               # GameService, GameClock, EventBus, SaveService, DataRegistry
+│  ├─ net/                    # Backend 인터페이스, LocalBackend, SupabaseBackend
+│  ├─ platform/               # Ads/IAP/Auth 인터페이스 + Mock 구현, 플랫폼 감지
+│  ├─ world/                  # City.tscn, CameraRig, LotNode, BuildingVisualBuilder
+│  └─ ui/{theme,hud,panels,components}
+├─ assets/{models,materials,textures,fonts,audio}  + ASSET_LICENSES.md
+├─ tests/
+│  ├─ run_tests.gd            # 헤드리스 테스트 러너
+│  ├─ unit/                   # core 단위 테스트
+│  └─ vectors/                # GDScript·서버 공통 골든 테스트 케이스(JSON)
+├─ tools/                     # run_tests.sh, export_web.sh 등
+└─ server/supabase/{migrations,functions}
+```
+
+씬(.tscn)과 스크립트(.gd)는 기능 단위로 같은 폴더에 둔다 (예: `src/world/camera/CameraRig.tscn` + `CameraRig.gd`).
+
+---
+
+## 4. 핵심 데이터 모델 (저장 대상)
+
+```
+PlayerState
+  version: int                 # 저장 포맷 버전 (마이그레이션용)
+  wallet: { cash: int, premium: int }
+  company: { name, grade, xp, reputation }
+  lots: Dictionary[lot_id → LotState]
+  stats: { total_rent_earned, total_spent, buildings_built, … }
+  quests: Dictionary[quest_id → progress]
+  last_seen_at: int            # unix sec (서버 모드에서는 서버 시각)
+
+LotState
+  lot_id: String               # data/balance/lots.json의 ID
+  owned: bool
+  purchased_at, purchase_price: int
+  building: BuildingState | null
+
+BuildingState
+  building_type: String        # "small_shop" …
+  level: int (1..10)
+  status: "constructing" | "upgrading" | "operating"
+  job_started_at, job_ends_at: int    # 건설/업그레이드 진행
+  rent_settled_at: int                # 마지막 정산 시각
+  rent_buffer: int                    # 미수령 임대료 (상한 = 누적 한도)
+  rent_carry_milli: int               # 1원 미만 잔여분 (1/1000 단위 정수)
+  invested_total: int                 # 누적 투자액 (가치 산정·매각용)
+```
+
+**저장 원칙**: 남은 시간·초당 수익 같은 "파생 값"은 저장하지 않는다. 항상 `(state, data, now)`로부터 계산한다.
+
+---
+
+## 5. 시간·정산 모델
+
+```
+settle(building, now):
+    if building.status != operating: return
+    elapsed = clamp(now - rent_settled_at, 0, ∞)
+    produced_milli = rent_per_hour(building) * 1000 * elapsed / 3600 + rent_carry_milli
+    gain = produced_milli / 1000 ; rent_carry_milli = produced_milli % 1000
+    rent_buffer = min(rent_buffer + gain, buffer_cap(building))   # cap = 시간당 순수익 × 8h
+    rent_settled_at = now
+```
+
+- 정산은 **이벤트 시점**(접속, 수령, 업그레이드, 매각, 저장)에만 수행. 매 프레임 틱 없음.
+- UI의 "수익이 올라가는 숫자"는 표시 전용 보간이며 상태를 바꾸지 않는다.
+- 건설 완료는 `now >= job_ends_at` 비교로 판정 (타이머 노드 의존 X).
+- **시간 조작 방어 (로컬 모드)**: `GameClock`은 마지막 신뢰 시각을 저장하고, 시스템 시각이 역행하면 그 이전 시각으로 고정한다. 정산 간격은 한도(8h)로 잘린다. 로컬 모드는 근본적으로 조작 가능하므로 **결제·순위가 붙기 전에 반드시 서버 모드(8단계)로 전환**한다.
+- **서버 모드**: 접속 시 서버 시각을 받아 오프셋 보정. 보상 확정(정산·건설 완료·수령)은 서버 RPC에서 `now()`로 수행.
+
+---
+
+## 6. 커맨드 흐름
+
+```
+UI 버튼 → GameService.execute(BuyLotCommand{lot_id})
+        → Backend.submit(cmd)
+            LocalBackend : CommandRules.validate(state, data, now) → apply → Result
+            SupabaseBackend : rpc('buy_lot', {lot_id}) → 서버가 검증·적용 → 새 상태 반환
+        → GameService가 PlayerState 교체 → EventBus.state_changed / wallet_changed …
+        → UI·3D가 갱신
+```
+
+Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 코드는 번역 키로 UI에 표시 (예: `ERR_NOT_ENOUGH_CASH`).
+
+---
+
+## 7. 3D 렌더링 및 성능 전략
+
+| 항목 | 방침 |
+|------|------|
+| 머티리얼 | 건물 전체가 **팔레트 아틀라스 1장 + 공용 셰이더** 사용 (UV로 색 선택). 야간 창문 발광은 셰이더 파라미터 |
+| 메시 재사용 | 모듈 파츠(1층 상가부, 기준층, 지붕, 옥상 설비)를 레벨별 층수로 쌓음 |
+| 인스턴싱 | 가로수·가로등·차량 등 반복 오브젝트는 `MultiMeshInstance3D` |
+| 그림자 | DirectionalLight 1개, 그림자 거리 제한, 저사양 프리셋에서 끔 |
+| LOD | Godot 자동 메시 LOD + 원거리 visibility range. 작은 소품은 원거리에서 숨김 |
+| 품질 프리셋 | Low / Medium / High (그림자, MSAA, 렌더 스케일, 소품 밀도). 모바일 웹 기본 Low |
+| 목표 | PC 웹 60fps · 중급 모바일 30fps 이상 · 드로우콜 < 150 (MVP 구역 기준) |
+
+---
+
+## 8. 입력 (PC + 터치 공통)
+
+`CameraRig`이 입력 이벤트를 추상 동작으로 변환한다.
+
+| 동작 | 마우스 | 터치 |
+|------|--------|------|
+| 이동(Pan) | 좌클릭 드래그 / WASD | 한 손가락 드래그 |
+| 회전 | 우클릭 드래그 / Q·E | 두 손가락 회전 |
+| 줌 | 휠 | 핀치 |
+| 선택 | 클릭 (드래그 아님) | 탭 (이동 거리 < 임계값) |
+
+선택은 카메라 레이캐스트 → `LotNode`(StaticBody3D, 전용 충돌 레이어) 판별.
+
+---
+
+## 9. 백엔드 (Supabase) 개요 — 8단계에서 구현
+
+- **Auth**: 익명 로그인으로 즉시 시작 → 이메일/Google/Apple 계정 연동 (진행 데이터 유지)
+- **테이블**: `profiles`, `player_wallets`, `player_properties`, `player_progress`, `player_inventory`, `purchase_history`, `game_events`, `command_log`(감사 로그)
+- **RLS**: 모든 테이블 `user_id = auth.uid()`인 행만 SELECT 허용. **클라이언트의 직접 INSERT/UPDATE 금지** → 쓰기는 `SECURITY DEFINER` RPC 함수로만
+- **경제 RPC**: `buy_lot`, `start_construction`, `collect_rent`, `upgrade_building`, `sell_building` … 한 트랜잭션에서 검증+적용
+- **Edge Functions**: Google Play / App Store / 웹 결제 영수증 검증, 환불 웹훅 (비밀키는 Supabase Secrets에만 저장)
+- **규칙 일치 보장**: `tests/vectors/*.json` 골든 케이스를 GDScript 테스트와 서버 테스트가 함께 사용
+- 클라이언트에는 **anon key만** 포함 (공개 가능 키). Service Role Key는 절대 포함하지 않음
+
+---
+
+## 10. 저장 (MVP)
+
+- 경로: `user://save/slot_0.json` (+ 직전 저장본 `.bak` 유지)
+- 원자적 저장: 임시 파일에 쓰고 → 검증 → 교체
+- `version` 필드 + 마이그레이션 함수 체인 (`migrate_v1_to_v2` …)
+- 자동 저장: 커맨드 성공 후 디바운스(2초), 앱 백그라운드 전환(`NOTIFICATION_APPLICATION_PAUSED`), 웹 `visibilitychange`
+- 웹 빌드에서 `user://`는 IndexedDB에 저장됨 (브라우저 데이터 삭제 시 소실 → 클라우드 저장 필요성 안내)
+
+---
+
+## 11. 플랫폼 서비스 추상화
+
+`src/platform`에 인터페이스를 두고 플랫폼별 구현을 주입한다.
+
+| 서비스 | 인터페이스 | MVP | 출시 구현 후보 |
+|--------|-----------|-----|---------------|
+| 광고 | `AdsService` | `MockAds` (가짜 3초 광고) | Android/iOS: AdMob Godot 플러그인 · 웹: Google H5 Games Ads(승인 필요) 또는 배포 포털 SDK |
+| 결제 | `IapService` | `MockIap` | Android: Google Play Billing 플러그인 · iOS: StoreKit 플러그인 · 웹: PG(포트원 등) |
+| 인증 | `AuthService` | 게스트 로컬 | Supabase Auth |
+
+플러그인은 각 단계에서 **라이선스와 Godot 4.5 호환성을 확인한 뒤** 도입한다.
+
+---
+
+## 12. 테스트 · 품질
+
+- `tools/run_tests.sh` → `godot --headless --path . -s tests/run_tests.gd` (실패 시 exit code ≠ 0)
+- core는 단위 테스트 필수 (정산, 건설, 업그레이드, 저장 왕복, 시간 역행)
+- 데이터 검증 테스트: 모든 JSON이 스키마·참조 무결성(존재하지 않는 건물 ID 등)을 만족하는지
+- 경제 시뮬레이션 스크립트 (`tools/sim_economy.gd`): 가상 플레이어로 N시간 플레이 → 자산 곡선 CSV 출력 (밸런스 검증용)
+- GitHub Actions: push 시 헤드리스 테스트 + 웹 내보내기 (4단계 이후)
+
+---
+
+## 13. 빌드 · 배포
+
+| 대상 | 방식 | 비고 |
+|------|------|------|
+| PC/모바일 웹 | Godot Web export (**스레드 끔**) | 스레드를 끄면 COOP/COEP 헤더 불필요 → 정적 호스팅 어디서나 가능. wasm ≈ 수십 MB → 로딩 화면·압축(brotli) 필요 |
+| Android | Godot Android export (Gradle build) | AAB, Play Billing 플러그인 |
+| iOS | Godot iOS export → Xcode | **Mac + Xcode + Apple Developer 계정 필요** (이 클라우드 환경에서 불가) |
+
+알려진 위험: iOS Safari의 WebGL/메모리 제약, 모바일 브라우저 오디오 정책, 웹 빌드 초기 로딩 크기. → 10단계에서 실기기 검증.

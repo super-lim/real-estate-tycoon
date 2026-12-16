@@ -1,0 +1,19 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg.local
+/build/
+/exports/
+android/build/
+# Secrets — NEVER commit
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+supabase/.temp/
+server/supabase/.temp/
+# OS
+.DS_Store
+Thumbs.db
