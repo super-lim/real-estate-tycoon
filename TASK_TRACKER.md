@@ -11,7 +11,7 @@ REAL ESTATE TYCOON : CITY EMPIRE — 작업 추적
 
 | ID | 작업 | 상태 | 비고 |
 |----|------|------|------|
-| T-101 | 개발 환경 점검 | ✅ | 클라우드 컨테이너(Linux x86_64)에 Godot 4.5.1 헤드리스 설치·동작 확인 |
+| T-101 | 개발 환경 점검 | ✅ | 클라우드 컨테이너(Linux x86_64)에 Godot 헤드리스 설치·동작 확인 (4.5.1로 시작 → 4.8로 업그레이드) |
 | T-102 | 프로젝트 골격 생성 (`project.godot`, 폴더, .gitignore) | ✅ | Compatibility 렌더러, 1280×720 기준 + expand. 헤드리스 import 오류 0 |
 | T-103 | 기술 아키텍처 | ✅ | TECHNICAL_ARCHITECTURE.md |
 | T-104 | GDD | ✅ | GAME_DESIGN_DOCUMENT.md |
@@ -72,7 +72,7 @@ REAL ESTATE TYCOON : CITY EMPIRE — 작업 추적
 
 - 카메라와 고층 건물 겹침: 가까운 줌에서 고층 건물이 시야를 가림 → 카메라 높이 자동 보정 또는 가리는 건물 반투명 처리 (7단계)
 - 높음 품질 폴리곤 예산 초과 (약 17만) → 외곽 건물 원거리 단순화·창문 메시 병합 (7단계)
-- 웹 빌드 용량(wasm 36MB, pck 3.5MB): 서버 brotli 압축, Pretendard 글꼴 서브셋 (10단계)
+- 웹 빌드 용량(4.8 기준 wasm 32MB, pck 5.5MB): 서버 brotli 압축, Pretendard 글꼴 서브셋 (10단계)
 - 보행자·차량 (성능 확인 후)
 - 건물 철거·재건축
 - 사옥 시스템

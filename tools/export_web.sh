@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 웹 빌드 생성 → build/web/index.html  (사용법: tools/export_web.sh [debug|release])
-# 필요: Godot 4.5.1 웹 내보내기 템플릿 (에디터 > 내보내기 템플릿 관리에서 설치)
+# 필요: Godot 4.8 웹 내보내기 템플릿 (에디터 > 내보내기 템플릿 관리에서 설치)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"

@@ -5,5 +5,5 @@
 
 | 이름 | 종류 | 출처(URL) | 라이선스 | 상업 이용 | 저작자 표기 필요 | 사용 위치 | 추가일 |
 |------|------|-----------|---------|----------|----------------|----------|-------|
-| Godot Engine 4.5.1 | 엔진 | godotengine.org | MIT | ✅ | 크레딧 화면에 표기 권장 | 전체 | 2026-12-16 |
+| Godot Engine 4.8 | 엔진 | godotengine.org | MIT | ✅ | 크레딧 화면에 표기 권장 | 전체 | 2026-12-16 |
 | Pretendard 1.3.9 (Regular, SemiBold, Bold) | 글꼴 | github.com/orioncactus/pretendard | SIL OFL 1.1 (`assets/fonts/pretendard/LICENSE.txt`) | ✅ (글꼴 단독 판매 금지) | 라이선스 파일 동봉 | UI, 3D 라벨 | 2026-12-16 |

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed — 엔진 업그레이드 (2026-12-16)
+- Godot 4.5.1 → **4.8 stable** (최신 안정판 확인 누락을 사용자가 지적). 단위 18개·입력 통합 19개 테스트, 스모크 테스트, 렌더링·웹 빌드 재검증 통과
+
+
 ### Added — 2단계: 3D 도시 프로토타입 (2026-12-16)
 - 구도심 1구역(16×11 타일) + 10필지 데이터 (`districts.json`, `lots.json`), MVP 건물 5종·경제 v0.1 수치 (`buildings.json`, `economy.json`)
 - 데이터 로더·검증 (`GameData`, `CityLayout`), 숫자 표기 유틸 (`Format`)

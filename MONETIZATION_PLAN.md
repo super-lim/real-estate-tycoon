@@ -74,7 +74,7 @@ REAL ESTATE TYCOON : CITY EMPIRE — 수익화 계획
 1. `data/products/products.json` — 내부 SKU ↔ 플랫폼별 상품 ID 매핑
 2. `IapService` / `AdsService` 인터페이스 + Mock 구현 (MVP에서 이미 인터페이스는 생성)
 3. Supabase 테이블·RPC·Edge Function (샌드박스 영수증으로 테스트)
-4. 플랫폼 플러그인 연동 (라이선스·Godot 4.5 호환 확인 후)
+4. 플랫폼 플러그인 연동 (라이선스·Godot 4.8 호환 확인 후)
 5. 구매 복구, 환불 처리, 중복 지급 방지 테스트
 
 ## 7. 지표 (출시 후)

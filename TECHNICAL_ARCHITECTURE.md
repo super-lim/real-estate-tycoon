@@ -9,7 +9,7 @@ REAL ESTATE TYCOON : CITY EMPIRE — 기술 아키텍처
 
 | # | 결정 | 이유 | 대안 / 재검토 시점 |
 |---|------|------|-------------------|
-| D-01 | **Godot 4.5.1 stable**, GDScript only | 최신 안정판. C#은 Godot 4 웹 내보내기 미지원 → 웹 출시를 위해 GDScript 고정 | 4.6 안정판 출시 시 업그레이드 검토 |
+| D-01 | **Godot 4.8 stable**, GDScript only | 2026-12 기준 최신 안정판 (초기엔 4.5.1로 잘못 판단 → 2026-12-16 4.8로 업그레이드, 전체 테스트 재통과). C#은 Godot 4 웹 내보내기 미지원 → 웹 출시를 위해 GDScript 고정 | 새 안정판 출시 시 업그레이드 검토 (테스트 통과 확인 후) |
 | D-02 | **렌더러: GL Compatibility (전 플랫폼 공통)** | 웹은 WebGL2(Compatibility)만 지원. 한 가지 렌더러로 통일하면 "웹에서만 다르게 보이는" 문제를 원천 차단. 로우폴리 스타일라이즈드 그래픽에는 충분 | 네이티브 앱 출시 시 Mobile 렌더러로 고품질 옵션 추가 검토 (10단계) |
 | D-03 | **로직/표현 완전 분리**: `src/core`는 Node·씬에 의존하지 않는 순수 GDScript(RefCounted) | 헤드리스 자동 테스트 가능, 서버 측 재구현(검증) 시 1:1 대응 가능 | — |
 | D-04 | **모든 밸런스 수치는 `data/balance/*.json`** | 하드코딩 금지 원칙. JSON은 Godot·Supabase(TypeScript/SQL) 양쪽에서 동일하게 읽을 수 있음 | Godot Resource(.tres)는 서버에서 못 읽으므로 배제 |
@@ -222,7 +222,7 @@ Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 �
 | 결제 | `IapService` | `MockIap` | Android: Google Play Billing 플러그인 · iOS: StoreKit 플러그인 · 웹: PG(포트원 등) |
 | 인증 | `AuthService` | 게스트 로컬 | Supabase Auth |
 
-플러그인은 각 단계에서 **라이선스와 Godot 4.5 호환성을 확인한 뒤** 도입한다.
+플러그인은 각 단계에서 **라이선스와 Godot 4.8 호환성을 확인한 뒤** 도입한다.
 
 ---
 
@@ -290,4 +290,4 @@ Result 형식: `{ ok: bool, error_code: String, changes: Dictionary }`. 에러 �
 
 ### 웹 빌드 메모
 - 스레드 끔 → COOP/COEP 헤더 불필요. `data/*.json`은 `include_filter`로 포함 (빠지면 데이터 로드 실패)
-- 현재 크기: wasm 36MB(gzip 약 9MB), pck 3.5MB (대부분 글꼴). 10단계에서 글꼴 서브셋·brotli 적용
+- 현재 크기 (4.8): wasm 32MB, pck 5.5MB (대부분 글꼴). 10단계에서 글꼴 서브셋·brotli 적용

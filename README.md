@@ -1,6 +1,6 @@
 # REAL ESTATE TYCOON : CITY EMPIRE
 
-3D 부동산 개발 경영 타이쿤 · Godot 4.5 · GDScript · PC 웹 / 모바일 웹 / Android / iOS
+3D 부동산 개발 경영 타이쿤 · Godot 4.8 · GDScript · PC 웹 / 모바일 웹 / Android / iOS
 
 ## 문서
 | 문서 | 내용 |
@@ -16,7 +16,7 @@
 
 ## 내 PC에서 실행하기 (초보자용)
 
-1. **Godot 4.5.1 설치**: https://godotengine.org/download 에서 *Standard* 버전(.NET 아님)을 받는다.
+1. **Godot 4.8 설치**: https://godotengine.org/download 에서 *Standard* 버전(.NET 아님)을 받는다.
    설치 프로그램 없이 압축만 풀면 실행된다.
 2. **프로젝트 받기**: GitHub 저장소를 연결한 뒤 `git clone <저장소 주소>` 또는 GitHub에서 *Code → Download ZIP*.
 3. Godot 실행 → **Import** → 이 폴더의 `project.godot` 선택 → *Import & Edit*.
