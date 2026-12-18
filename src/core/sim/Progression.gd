@@ -56,3 +56,65 @@ static func unlock_status(state: PlayerState, data: GameData, building_id: Strin
 	if unlock.has("total_assets") and total_assets(state, data) < int(unlock.total_assets):
 		return {"unlocked": false, "error": ErrorCodes.ASSETS_REQUIRED, "params": {"assets": int(unlock.total_assets)}}
 	return {"unlocked": true, "error": "", "params": {}}
+
+
+# --- 회사 등급 혜택·기능 (economy.json company_grades[].perks / features, 누적 적용) ---
+
+## 현재 등급까지 열린 기능인가 ("sell", "rebuild")
+static func has_feature(state: PlayerState, data: GameData, feature: String) -> bool:
+	return feature_grade(data, feature) <= state.company_grade
+
+
+## 기능이 열리는 등급 (없으면 99)
+static func feature_grade(data: GameData, feature: String) -> int:
+	for g in data.economy.get("company_grades", []):
+		if (g.get("features", []) as Array).has(feature):
+			return int(g.grade)
+	return 99
+
+
+static func max_jobs(state: PlayerState, data: GameData) -> int:
+	var n := int(data.economy.get("max_concurrent_jobs", 1))
+	for g in data.economy.get("company_grades", []):
+		if int(g.grade) <= state.company_grade:
+			n += int(g.get("perks", {}).get("job_slots", 0))
+	return n
+
+
+## 건설·업그레이드 시간 배수 (1.0 = 기본)
+static func time_mult(state: PlayerState, data: GameData) -> float:
+	var m := 1.0
+	for g in data.economy.get("company_grades", []):
+		if int(g.grade) <= state.company_grade:
+			m *= float(g.get("perks", {}).get("time_mult", 1.0))
+	return m
+
+
+static func build_time(state: PlayerState, data: GameData, building_id: String) -> int:
+	return maxi(1, roundi(float(data.get_building(building_id).get("build_time_sec", 0)) * time_mult(state, data)))
+
+
+static func upgrade_time(state: PlayerState, data: GameData, building_id: String, level: int) -> int:
+	return maxi(1, roundi(UpgradeMath.time_sec(data, building_id, level) * time_mult(state, data)))
+
+
+## 등급 혜택 설명 (UI 용)
+static func perk_text(g: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for f in g.get("features", []):
+		parts.append({"sell": "매각", "rebuild": "재건축"}.get(str(f), str(f)))
+	var pk: Dictionary = g.get("perks", {})
+	if int(pk.get("job_slots", 0)) > 0:
+		parts.append("건설 슬롯 +%d" % int(pk.job_slots))
+	if pk.has("time_mult"):
+		parts.append("건설·업그레이드 시간 −%d%%" % roundi((1.0 - float(pk.time_mult)) * 100.0))
+	return ", ".join(parts)
+
+
+## 다음 등급까지 진행률 0~1 (최고 등급이면 1)
+static func next_grade_progress(state: PlayerState, data: GameData) -> float:
+	var nxt := next_grade(data, state.company_grade)
+	if nxt.is_empty():
+		return 1.0
+	var cur := float(grade_info(data, state.company_grade).get("min_total_assets", 0))
+	return clampf((total_assets(state, data) - cur) / maxf(1.0, float(nxt.min_total_assets) - cur), 0.0, 1.0)

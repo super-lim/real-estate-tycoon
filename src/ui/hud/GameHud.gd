@@ -7,6 +7,10 @@ var lot_panel: LotPanel
 var toasts: ToastStack
 var collect_all: CollectAllButton
 var offline_popup: OfflinePopup
+var quest_dock: QuestDock
+var missions: MissionsPanel
+var company: CompanyPanel
+var confirm: ConfirmModal
 
 
 func _ready() -> void:
@@ -34,7 +38,22 @@ func _ready() -> void:
 	collect_all = CollectAllButton.new()
 	collect_all.name = "CollectAll"
 	root.add_child(collect_all)
-	# 팝업은 마지막에 추가해 가장 위에 그린다
+	quest_dock = QuestDock.new()
+	quest_dock.name = "QuestDock"
+	root.add_child(quest_dock)
+	# 모달·팝업은 마지막에 추가해 가장 위에 그린다
+	missions = MissionsPanel.new()
+	missions.name = "MissionsPanel"
+	root.add_child(missions)
+	company = CompanyPanel.new()
+	company.name = "CompanyPanel"
+	root.add_child(company)
+	quest_dock.missions_pressed.connect(missions.open)
+	quest_dock.company_pressed.connect(company.open)
+	confirm = ConfirmModal.new()
+	confirm.name = "ConfirmModal"
+	root.add_child(confirm)
+	lot_panel.confirm = confirm
 	offline_popup = OfflinePopup.new()
 	offline_popup.name = "OfflinePopup"
 	root.add_child(offline_popup)

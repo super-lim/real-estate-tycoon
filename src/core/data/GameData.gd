@@ -14,6 +14,8 @@ var lots_by_id: Dictionary = {}
 var visuals: Dictionary = {}  # building id -> Dictionary
 var visual_rules: Dictionary = {}
 var graphics: Dictionary = {}
+## 퀘스트·일일 미션·출석 (data/quests/quests.json)
+var quests: Dictionary = {}
 var load_errors: PackedStringArray = PackedStringArray()
 var _layouts: Dictionary = {}
 
@@ -36,7 +38,12 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> GameData:
 	d.visuals = v.get("visuals", {})
 	d.visual_rules = v.get("rules", {})
 	d.graphics = d._load_dict(dir + "/config/graphics.json")
+	d.quests = d._load_dict(dir + "/quests/quests.json")
 	return d
+
+
+func tutorial() -> Array:
+	return quests.get("tutorial", [])
 
 
 func _load_dict(path: String) -> Dictionary:
@@ -115,6 +122,36 @@ func validate() -> PackedStringArray:
 		var layout := get_layout(did)
 		for e in layout.validate():
 			errors.append("district %s: %s" % [did, e])
+	var known_features := ["sell", "rebuild"]
+	for g in economy.get("company_grades", []):
+		for f in g.get("features", []):
+			if not known_features.has(str(f)):
+				errors.append("company grade %s: unknown feature %s" % [g.get("grade"), f])
+		var tm := float(g.get("perks", {}).get("time_mult", 1.0))
+		if tm <= 0.0 or tm > 1.0:
+			errors.append("company grade %s: time_mult must be in (0, 1]" % g.get("grade"))
+	var seen := {}
+	for q in tutorial():
+		var qid := str(q.get("id", ""))
+		if qid == "" or seen.has(qid):
+			errors.append("quest: missing or duplicate id %s" % qid)
+		seen[qid] = true
+		var c: Dictionary = q.get("condition", {})
+		if c.is_empty():
+			errors.append("quest %s: missing condition" % qid)
+		for key in ["building_type"]:
+			if c.has(key) and not buildings.has(str(c[key])):
+				errors.append("quest %s: unknown building %s" % [qid, c[key]])
+		for t in c.get("building_type_any", []):
+			if not buildings.has(str(t)):
+				errors.append("quest %s: unknown building %s" % [qid, t])
+		if int(q.get("reward", {}).get("cash", 0)) <= 0:
+			errors.append("quest %s: reward.cash must be > 0" % qid)
+	var daily: Dictionary = quests.get("daily", {})
+	if (daily.get("templates", []) as Array).size() < int(daily.get("count", 3)):
+		errors.append("daily: fewer templates than count")
+	if (quests.get("attendance", {}).get("reward_hours", []) as Array).size() != 7:
+		errors.append("attendance: reward_hours must have 7 entries")
 	var presets: Dictionary = graphics.get("presets", {})
 	for key in ["low", "medium", "high"]:
 		if not presets.has(key):

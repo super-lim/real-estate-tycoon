@@ -1,7 +1,7 @@
 # TECHNICAL_ARCHITECTURE.md
 
 REAL ESTATE TYCOON : CITY EMPIRE — 기술 아키텍처
-최종 갱신: 2026-12-16 · 상태: 설계 승인됨, 2단계(3D 프로토타입) 구현 완료
+최종 갱신: 2026-12-18 · 상태: 5단계(핵심 루프) 구현 완료
 
 ---
 
@@ -71,7 +71,8 @@ real-estate-tycoon/
 ├─ docs/                      # 보조 문서 (UI/UX 디자인 시스템 등)
 ├─ data/
 │  ├─ balance/                # economy.json, buildings.json, districts.json,
-│  │                          # lots.json, construction_firms.json, quests.json …
+│  │                          # lots.json, building_visuals.json (construction_firms.json 6단계)
+│  ├─ quests/                 # quests.json (튜토리얼·일일 미션·출석, 5단계)
 │  └─ products/               # 상점 상품 정의 (플랫폼별 SKU 매핑)
 ├─ src/
 │  ├─ core/{models,sim,commands,data}
@@ -102,7 +103,10 @@ PlayerState
   company: { name, grade, xp, reputation }
   lots: Dictionary[lot_id → LotState]
   stats: { total_rent_earned, total_spent, buildings_built, … }
-  quests: Dictionary[quest_id → progress]
+  tutorial_index: int          # 현재 튜토리얼 퀘스트 순번 (5단계)
+  daily: { day, missions[{id, stat, target, base, reward, claimed}], bonus_claimed }
+                               # base = 미션 생성 시점의 통계값 → 진행도 = 현재 통계 − base
+  attendance: { last_day, slot }
   last_seen_at: int            # unix sec (서버 모드에서는 서버 시각)
 
 LotState
@@ -110,6 +114,7 @@ LotState
   owned: bool
   purchased_at, purchase_price: int
   building: BuildingState | null
+  rent_collected_total: int    # 이 필지에서 받은 누적 임대료 (투자 성과 표시, 5단계)
 
 BuildingState
   building_type: String        # "small_shop" …
@@ -170,6 +175,16 @@ UI 버튼 → GameService.execute({"type": "collect_rent", "lot_id": "OLD-01"})
 | `start_upgrade` | lot_id | 보유, 건물 있음(`ERR_NO_BUILDING`), 진행 중 아님(`ERR_BUILDING_BUSY`), 최고 레벨(`ERR_MAX_LEVEL`), 슬롯, 현금 |
 | `collect_rent` | lot_id | 보유, 건물 있음, 받을 금액(`ERR_NOTHING_TO_COLLECT`) |
 | `collect_all` | — | 받을 금액 |
+| `sell_lot` | lot_id | 보유, 등급 기능(`ERR_FEATURE_LOCKED`), 진행 중 아님 |
+| `rebuild` | lot_id, building_type | 보유, 건물 있음, 등급 기능, 진행 중 아님, 다른 종류(`ERR_SAME_BUILDING`), 허용·해금, 슬롯, 현금 |
+| `claim_quest` | quest_id | 현재 튜토리얼(`ERR_QUEST_NOT_ACTIVE`), 달성(`ERR_QUEST_NOT_DONE`) |
+| `claim_daily` | index | 달성, 미수령(`ERR_ALREADY_CLAIMED`) |
+| `claim_daily_bonus` | — | 3개 모두 수령, 미수령 |
+| `claim_attendance` | — | 오늘 미수령 |
+
+tick 은 날짜가 바뀌면 `Quests.ensure_daily` 로 일일 미션을 새로 만들고 `daily_refreshed` 이벤트를 낸다.
+일일 미션은 (날짜 번호, 플레이어 시드)로 LCG `(x × 1103515245 + 12345) mod 2^31` 를 돌려 고른다 → 8단계 서버가 같은 결과를 재현할 수 있음.
+보상 금액(`reward_hours`)은 수령 시점의 시간당 순수익으로 계산한다.
 
 검증 실패 시 커맨드는 상태를 바꾸지 않지만, 그 직전 tick 으로 반영된 시간 경과(준공 등)는 유지되고 이벤트로 보고된다.
 에러 메시지는 `ErrorCodes.MESSAGES_KO` (다국어 지원 시 번역 키로 전환).
@@ -264,12 +279,12 @@ UI 버튼 → GameService.execute({"type": "collect_rent", "lot_id": "OLD-01"})
 
 ---
 
-## 14. 구현 현황 (4단계 기준)
+## 14. 구현 현황 (5단계 기준)
 
 ### 오토로드 (순서 중요: 위가 먼저 생성됨)
 | 이름 | 파일 | 역할 |
 |------|------|------|
-| EventBus | `src/autoload/EventBus.gd` | `lot_hovered`, `lot_selected`, `selection_cleared`, `state_changed`, `game_event(event)`, `toast(text, kind)`, `offline_report(report)` |
+| EventBus | `src/autoload/EventBus.gd` | `lot_hovered`, `lot_selected`, `selection_cleared`, `state_changed`, `game_event(event)`, `toast(text, kind)`, `offline_report(report)`, `select_lot_requested(lot_id)` |
 | DataRegistry | `src/autoload/DataRegistry.gd` | `GameData` 로드·검증 (오류는 push_error) |
 | GameClock | `src/autoload/GameClock.gd` | `TrustedClock` 래퍼: `now()`, 역행 감지, 개발용 시간 이동(디버그 빌드만) |
 | SaveService | `src/autoload/SaveService.gd` | 저장·불러오기·`.bak` 복구, `--save-slot=` 로 슬롯 변경 |
@@ -287,13 +302,14 @@ world·ui는 서로 직접 참조하지 않는다.
 |------|--------|------|
 | core | `GameData`, `CityLayout`, `JsonData`, `SaveCodec`, `Format` | `src/core/data`, `src/core/util` |
 | core/models | `PlayerState`, `LotState`, `BuildingState` | `src/core/models` |
-| core/sim | `RentMath`, `Settlement`(정산·버퍼), `UpgradeMath`, `Progression`, `OfflineReport`, `TrustedClock` | `src/core/sim` |
+| core/sim | `RentMath`, `Settlement`(정산·버퍼), `UpgradeMath`, `Progression`(등급·혜택), `Quests`(튜토리얼·일일 미션·출석), `OfflineReport`, `TrustedClock` | `src/core/sim` |
 | core/commands | `CommandProcessor`, `CommandResult`, `ErrorCodes` | `src/core/commands` |
 | net | `GameBackend`(인터페이스), `LocalBackend` | `src/net` |
 | world/render | `MeshKit`(프리미티브), `CityMaterials`(공유 머티리얼), `BuildingVisualBuilder` | `src/world/render` |
 | world/city | `City`(조립), `CityGrid`(외곽 확장), `CityMeshBuilder`, `PropScatter`, `CityEnvironment` | `src/world/city` |
 | world | `LotNode`, `CameraRig`, `SelectionController` | `src/world/lot`, `src/world/camera` |
-| ui | `UiTokens`, `AppTheme`, `GameHud`, `TopBar`, `ToastStack`, `CollectAllButton`, `LotPanel`, `OfflinePopup`, `DebugOverlay` | `src/ui` |
+| ui | `UiTokens`, `AppTheme`, `GameHud`, `TopBar`, `ToastStack`, `CollectAllButton`, `QuestDock`, `LotPanel`, `MissionsPanel`, `CompanyPanel`, `OfflinePopup`, `DebugOverlay` | `src/ui` |
+| ui/components | `ModalPanel`(공통 모달: 어두운 배경·제목·닫기·스크롤), `ConfirmModal`(되돌릴 수 없는 행동 확인) | `src/ui/components` |
 | dev | `DevCommandLine` (자동 검증용 명령줄 옵션) | `src/dev` |
 
 ### 렌더링 구조
@@ -311,7 +327,7 @@ world·ui는 서로 직접 참조하지 않는다.
 |------|------|
 | `tools/run_tests.sh` | 단위 테스트(`tests/unit`) + 모든 통합 테스트(`tests/integration/*.gd`, 각자 별도 저장 슬롯) |
 | `tools/smoke_test.sh` | 메인 씬을 헤드리스로 60프레임 실행, 스크립트 오류 검사 |
-| `tools/screenshot.sh out.png [--newgame --cash= --do=buy:LOT,build:LOT:type,upgrade:LOT,collect:LOT,collectall,advance:초,away:초 --tod= --quality= --cam= --select=]` | Xvfb 에서 실제 렌더링 후 캡처 (Linux) |
+| `tools/screenshot.sh out.png [--newgame --cash= --do=buy:LOT,build:LOT:type,upgrade:LOT,collect:LOT,collectall,sell:LOT,rebuild:LOT:type,claim,attend,advance:초,away:초 --open=missions\|company --tod= --quality= --cam= --select=]` | Xvfb 에서 실제 렌더링 후 캡처 (Linux) |
 | `tools/export_web.sh [debug\|release]` | `build/web/` 웹 빌드 |
 | `godot --headless --path . -s tools/sim_economy.gd -- [--profile= --hours= --set=키=값,...]` | 경제 시뮬레이터 → `build/sim/economy_<프로필>.csv` + 마일스톤 요약 |
 

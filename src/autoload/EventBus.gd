@@ -16,3 +16,5 @@ signal game_event(event: Dictionary)
 signal toast(text: String, kind: String)
 ## 부재 중 결과 요약 (불러오기 직후). GameService.offline_report 와 같은 형식
 signal offline_report(report: Dictionary)
+## UI 가 특정 필지를 선택하고 카메라를 옮겨 달라고 요청 (자산 목록 등에서)
+signal select_lot_requested(lot_id: String)

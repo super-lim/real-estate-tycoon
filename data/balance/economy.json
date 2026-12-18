@@ -32,33 +32,60 @@
     {
       "grade": 1,
       "name": "개인 투자자",
-      "min_total_assets": 0
+      "min_total_assets": 0,
+      "perks": {},
+      "features": []
     },
     {
       "grade": 2,
       "name": "소형 개발사",
-      "min_total_assets": 250000
+      "min_total_assets": 250000,
+      "perks": {},
+      "features": [
+        "sell",
+        "rebuild"
+      ]
     },
     {
       "grade": 3,
       "name": "중견 개발사",
-      "min_total_assets": 2000000
+      "min_total_assets": 2000000,
+      "perks": {
+        "job_slots": 1
+      },
+      "features": []
     },
     {
       "grade": 4,
       "name": "대형 개발사",
-      "min_total_assets": 15000000
+      "min_total_assets": 15000000,
+      "perks": {
+        "time_mult": 0.9
+      },
+      "features": []
     },
     {
       "grade": 5,
       "name": "종합 디벨로퍼",
-      "min_total_assets": 100000000
+      "min_total_assets": 100000000,
+      "perks": {
+        "job_slots": 1
+      },
+      "features": []
     },
     {
       "grade": 6,
       "name": "도시개발 그룹",
-      "min_total_assets": 800000000
+      "min_total_assets": 800000000,
+      "perks": {
+        "time_mult": 0.85
+      },
+      "features": []
     }
   ],
-  "land_value_ratio": 1.0
+  "land_value_ratio": 1.0,
+  "sale_fee_ratio": 0.03,
+  "demolish_cost_ratio": 0.1,
+  "daily_reset_utc_offset_hours": 9,
+  "notes": "company_grades[].perks 는 누적 적용: job_slots(더하기), time_mult(곱하기, 건설·업그레이드 시간). features: 해당 등급부터 열리는 기능. ECONOMY_BALANCE.md §4"
 }

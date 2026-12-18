@@ -23,6 +23,8 @@ var _rent_amount: Label
 var _rent_bar: ProgressBar
 var _rent_note: Label
 var _collect_btn: Button
+## 매각·재건축 확인 창 (GameHud 가 연결)
+var confirm: ConfirmModal
 
 
 func _ready() -> void:
@@ -65,6 +67,8 @@ func show_lot(id: String) -> void:
 		_section_buy(lot)
 	elif ls.building == null:
 		_section_build_options(lot)
+		_content.add_child(HSeparator.new())
+		_section_sell_rebuild(lot, ls)
 	elif ls.building.is_constructing():
 		_section_construction(ls.building)
 	else:
@@ -117,8 +121,40 @@ func _info_grid(lot: Dictionary, ls: LotState) -> void:
 
 func _section_buy(lot: Dictionary) -> void:
 	var cmd := {"type": "buy_lot", "lot_id": lot.id}
-	_caption("건축 가능: " + ", ".join(_building_names(lot)))
 	_action_button("매입하기  ₩%s" % Format.thousands(int(lot.price)), cmd)
+	_analysis(lot)
+
+
+## 사업성 분석: 건물 종류별 총 투자(토지+건설), 순임대, 회수 기간, 최고 레벨 순임대
+func _analysis(lot: Dictionary) -> void:
+	var data: GameData = DataRegistry.data
+	var t := Label.new()
+	t.text = "사업성 분석"
+	t.theme_type_variation = "StatValue"
+	_content.add_child(t)
+	var max_lv := UpgradeMath.max_level(data, lot)
+	for type_id in lot.get("allowed_types", []):
+		var def := data.get_building(str(type_id))
+		var box := _mini_card()
+		var name_l := Label.new()
+		name_l.text = str(def.name)
+		box.add_child(name_l)
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 16)
+		box.add_child(g)
+		var total := int(lot.price) + int(def.construction_cost)
+		var net := RentMath.net_per_hour(data, lot, str(type_id), 1)
+		_row(g, "총 투자 (토지+건설)", "₩ " + Format.thousands(total), "MoneyLabel")
+		_row(g, "순임대 Lv.1", "₩ %s / 시간" % Format.thousands(int(net)), "PositiveLabel")
+		_row(g, "총 투자 회수", "약 %.1f시간" % (total / net) if net > 0.0 else "—")
+		_row(g, "순임대 Lv.%d" % max_lv, "₩ %s / 시간" % Format.money_short(int(RentMath.net_per_hour(data, lot, str(type_id), max_lv))))
+		var unlock := Progression.unlock_status(GameService.state, data, str(type_id))
+		if not unlock.unlocked:
+			var why := Label.new()
+			why.text = "🔒 " + ErrorCodes.message(unlock.error, unlock.params)
+			why.theme_type_variation = "ErrorLabel"
+			box.add_child(why)
 
 
 func _section_build_options(lot: Dictionary) -> void:
@@ -145,7 +181,7 @@ func _section_build_options(lot: Dictionary) -> void:
 		box.add_child(grid)
 		var net := RentMath.net_per_hour(data, lot, str(type_id), 1)
 		_row(grid, "건설비", "₩ " + Format.thousands(int(def.construction_cost)), "MoneyLabel")
-		_row(grid, "건설 기간", Format.duration(int(def.build_time_sec)))
+		_row(grid, "건설 기간", Format.duration(Progression.build_time(GameService.state, data, str(type_id))))
 		_row(grid, "예상 순임대", "₩ %s / 시간" % Format.thousands(int(net)), "PositiveLabel")
 		_row(grid, "건설비 회수", "약 %.1f시간" % RentMath.payback_hours(data, lot, str(type_id)))
 		var cmd := {"type": "start_construction", "lot_id": lot.id, "building_type": type_id}
@@ -188,9 +224,87 @@ func _section_operating(lot: Dictionary, b: BuildingState) -> void:
 	if b.is_upgrading():
 		_section_upgrading(b)
 	elif b.level >= UpgradeMath.max_level(data, lot):
-		_caption("최고 레벨에 도달했습니다. 더 큰 수익은 더 큰 필지와 상위 건물에서 나옵니다.")
+		_caption("최고 레벨에 도달했습니다. 더 큰 수익은 재건축(상위 건물)이나 더 큰 필지에서 나옵니다.")
 	else:
 		_upgrade_card(lot, b)
+	_content.add_child(HSeparator.new())
+	_performance(lot, GameService.state.get_lot(lot.id))
+	_content.add_child(HSeparator.new())
+	_section_sell_rebuild(lot, GameService.state.get_lot(lot.id))
+
+
+## 투자 성과: 이 필지에 들인 돈 vs 받은 임대료 + 지금 팔면 받을 돈
+func _performance(lot: Dictionary, ls: LotState) -> void:
+	var t := Label.new()
+	t.text = "투자 성과"
+	t.theme_type_variation = "StatValue"
+	_content.add_child(t)
+	var g := _grid()
+	var invested := ls.purchase_price + ls.building.invested_total
+	var sale := CommandProcessor.sale_price(GameService.state, DataRegistry.data, lot.id)
+	var profit := sale + ls.rent_collected_total - invested
+	_row(g, "총 투자 (현재 건물)", "₩ " + Format.thousands(invested))
+	_row(g, "받은 임대료 (누적)", "₩ " + Format.thousands(ls.rent_collected_total), "PositiveLabel")
+	_row(g, "투자 회수율", "%d%%" % roundi(100.0 * ls.rent_collected_total / maxf(1.0, invested)))
+	_row(g, "지금 매각 시", "₩ " + Format.thousands(sale))
+	_row(g, "매각 시 손익", ("+₩ " if profit >= 0 else "−₩ ") + Format.thousands(absi(profit)), "PositiveLabel" if profit >= 0 else "ErrorLabel")
+
+
+## 매각·재건축: 등급 2 이전에는 안내만, 이후에는 확인 창을 거쳐 실행
+func _section_sell_rebuild(lot: Dictionary, ls: LotState) -> void:
+	var data: GameData = DataRegistry.data
+	var state: PlayerState = GameService.state
+	var t := Label.new()
+	t.text = "매각 · 재건축"
+	t.theme_type_variation = "StatValue"
+	_content.add_child(t)
+	if not Progression.has_feature(state, data, "sell"):
+		var g := Progression.feature_grade(data, "sell")
+		_caption("🔒 회사 등급 %d(%s)부터 매각과 재건축을 할 수 있습니다." % [g, Progression.grade_info(data, g).get("name", "")])
+		return
+	var sale := CommandProcessor.sale_price(state, data, lot.id)
+	var fee := roundi(float(data.economy.get("sale_fee_ratio", 0.0)) * 100.0)
+	_caption("매각가 = (토지 가치 + 건물 가치) − 거래 비용 %d%%. 받지 않은 임대료는 함께 받습니다." % fee)
+	var sell_cmd := {"type": "sell_lot", "lot_id": lot.id}
+	var id := str(lot.id)
+	_confirm_button("매각하기  ₩%s" % Format.thousands(sale), sell_cmd, func() -> void:
+		confirm.ask("필지 %s 매각" % id, PackedStringArray([
+			"받는 금액: ₩%s (+ 미수령 임대료)" % Format.thousands(CommandProcessor.sale_price(GameService.state, DataRegistry.data, id)),
+			"⚠ 필지와 건물이 모두 시장에 나갑니다. 다시 사려면 매입가를 내야 합니다."]),
+			"매각하기", func() -> void: ModalPanel.run(sell_cmd)), false)
+	if ls.building == null or not Progression.has_feature(state, data, "rebuild"):
+		return
+	var b := ls.building
+	var others: Array = (lot.get("allowed_types", []) as Array).filter(func(x): return str(x) != b.building_type)
+	if others.is_empty():
+		return
+	var cur_net := RentMath.net_per_hour(data, lot, b.building_type, b.level)
+	var demolish := CommandProcessor.demolish_cost(data, b)
+	for type_id in others:
+		var def := data.get_building(str(type_id))
+		var box := _mini_card()
+		var name_l := Label.new()
+		name_l.text = "재건축: %s" % def.name
+		box.add_child(name_l)
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 16)
+		box.add_child(g)
+		var cost := CommandProcessor.rebuild_cost(state, data, lot.id, str(type_id))
+		var net1 := RentMath.net_per_hour(data, lot, str(type_id), 1)
+		var diff := net1 - cur_net
+		_row(g, "철거비 + 건설비", "₩ %s + %s" % [Format.thousands(demolish), Format.thousands(int(def.construction_cost))], "MoneyLabel")
+		_row(g, "순임대 (Lv.1)", "%s₩ %s / 시간" % ["+" if diff >= 0 else "−", Format.thousands(absi(int(diff)))], "PositiveLabel" if diff >= 0 else "ErrorLabel")
+		_row(g, "최고 레벨 순임대", "₩ %s / 시간" % Format.money_short(int(RentMath.net_per_hour(data, lot, str(type_id), UpgradeMath.max_level(data, lot)))))
+		var cmd := {"type": "rebuild", "lot_id": lot.id, "building_type": type_id}
+		var tname := str(def.name)
+		var old_name := str(data.get_building(b.building_type).name)
+		var lost := Progression.building_value(data, b)
+		_confirm_button("재건축  ₩%s" % Format.thousands(cost), cmd, func() -> void:
+			confirm.ask("%s → %s 재건축" % [old_name, tname], PackedStringArray([
+				"비용: ₩%s (철거 ₩%s 포함)" % [Format.thousands(cost), Format.thousands(demolish)],
+				"⚠ 기존 %s Lv.%d (가치 ₩%s)은 철거되어 사라집니다. 새 건물은 Lv.1부터 공사합니다." % [old_name, b.level, Format.thousands(lost)]]),
+				"재건축하기", func() -> void: ModalPanel.run(cmd)), true, box)
 
 
 ## 미수령 임대료 카드: 금액·보관 한도 바는 _process 에서 실시간 갱신
@@ -266,7 +380,7 @@ func _upgrade_card(lot: Dictionary, b: BuildingState) -> void:
 	var cost := UpgradeMath.cost(data, b.building_type, b.level)
 	var gain := UpgradeMath.net_gain_per_hour(data, lot, b.building_type, b.level)
 	_row(grid, "비용", "₩ " + Format.thousands(cost), "MoneyLabel")
-	_row(grid, "기간", Format.duration(UpgradeMath.time_sec(data, b.building_type, b.level)))
+	_row(grid, "기간", Format.duration(Progression.upgrade_time(GameService.state, data, b.building_type, b.level)))
 	_row(grid, "순임대 증가", "+₩ %s / 시간" % Format.thousands(int(gain)), "PositiveLabel")
 	_row(grid, "비용 회수", "약 %.1f시간" % (cost / gain) if gain > 0.0 else "—")
 	_row(grid, "외관 변화", visual_change_text(data, b.building_type, b.level + 1))
@@ -326,11 +440,34 @@ func _action_button(text: String, cmd: Dictionary, parent: Control = null) -> vo
 			EventBus.toast.emit(r.message(), "error"))
 
 
-func _building_names(lot: Dictionary) -> PackedStringArray:
-	var names := PackedStringArray()
-	for t in lot.get("allowed_types", []):
-		names.append(str(DataRegistry.data.get_building(str(t)).get("name", t)))
-	return names
+## 확인 창을 거치는 버튼: 검증 실패 시 비활성 + 사유 표시
+func _confirm_button(text: String, cmd: Dictionary, on_press: Callable, primary := true, parent: Control = null) -> void:
+	var host := parent if parent != null else _content
+	var btn := Button.new()
+	btn.text = text
+	if primary:
+		btn.theme_type_variation = "PrimaryButton"
+	btn.custom_minimum_size.y = UiTokens.TOUCH_MIN
+	host.add_child(btn)
+	var check := GameService.check(cmd)
+	if not check.ok:
+		btn.disabled = true
+		var why := Label.new()
+		why.text = check.message()
+		why.theme_type_variation = "ErrorLabel"
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		host.add_child(why)
+	btn.pressed.connect(on_press)
+
+
+func _mini_card() -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Card"
+	_content.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
+	return box
 
 
 func _caption(text: String) -> void:

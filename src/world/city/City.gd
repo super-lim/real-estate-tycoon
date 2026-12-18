@@ -77,6 +77,7 @@ func _ready() -> void:
 	EventBus.lot_hovered.connect(_on_lot_hovered)
 	EventBus.lot_selected.connect(_on_lot_selected)
 	EventBus.selection_cleared.connect(_on_selection_cleared)
+	EventBus.select_lot_requested.connect(_on_select_requested)
 	ViewSettings.quality_changed.connect(func(_p: String) -> void: apply_quality())
 	EventBus.state_changed.connect(sync_from_state)
 	apply_quality()
@@ -188,6 +189,13 @@ func _on_lot_selected(lot_id: String) -> void:
 	_selected = lot_id
 	if lots.has(_selected):
 		lots[_selected].set_selected(true)
+
+
+func _on_select_requested(lot_id: String) -> void:
+	if not lots.has(lot_id):
+		return
+	selection.select(lot_id)
+	rig.focus_on(lots[lot_id].global_position)
 
 
 func _on_selection_cleared() -> void:

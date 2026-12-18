@@ -6,6 +6,8 @@ extends Node
 ##   --cash=N                      현금 설정
 ##   --do=buy:LOT,build:LOT:type,upgrade:LOT,collect:LOT,collectall,advance:SEC,away:SEC,...
 ##                                 실제 게임 커맨드를 순서대로 실행 (away = 저장 후 SEC초 뒤 재접속 → 부재 중 팝업)
+##                                 sell:LOT, rebuild:LOT:type, claim (현재 튜토리얼 보상), attend (출석)
+##   --open=missions|company       모달 창 열기 (스크린샷용)
 ##   --tod=day|evening|night       시간대
 ##   --quality=low|medium|high     그래픽 품질
 ##   --cam=yaw,pitch,distance[,x,z]
@@ -55,6 +57,15 @@ func _run() -> void:
 					GameService.dev_advance(int(p[1]))
 				"away":
 					GameService.dev_simulate_away(int(p[1]))
+				"sell":
+					r = GameService.execute({"type": "sell_lot", "lot_id": p[1]})
+				"rebuild":
+					r = GameService.execute({"type": "rebuild", "lot_id": p[1], "building_type": p[2]})
+				"claim":
+					var q := Quests.current_tutorial(GameService.state, GameService.data())
+					r = GameService.execute({"type": "claim_quest", "quest_id": str(q.get("id", ""))})
+				"attend":
+					r = GameService.execute({"type": "claim_attendance"})
 			if r != null and not r.ok:
 				push_warning("DevCommandLine: %s → %s" % [step, r.message()])
 			await get_tree().process_frame
@@ -66,6 +77,12 @@ func _run() -> void:
 		ViewSettings.time_of_day_changed.emit(_args.tod)
 	if _args.has("select") and city:
 		city.selection.select(_args.select)
+	if _args.has("open"):
+		var hud := get_tree().root.find_child("GameHud", true, false)
+		if hud:
+			var panel = {"missions": hud.missions, "company": hud.company}.get(str(_args.open))
+			if panel:
+				panel.open()
 	if _args.has("cam") and city:
 		var c := str(_args.cam).split(",")
 		city.rig.yaw = float(c[0])

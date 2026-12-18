@@ -17,6 +17,11 @@ const NO_BUILDING := "ERR_NO_BUILDING"
 const BUILDING_BUSY := "ERR_BUILDING_BUSY"
 const MAX_LEVEL := "ERR_MAX_LEVEL"
 const NOTHING_TO_COLLECT := "ERR_NOTHING_TO_COLLECT"
+const FEATURE_LOCKED := "ERR_FEATURE_LOCKED"
+const SAME_BUILDING := "ERR_SAME_BUILDING"
+const QUEST_NOT_ACTIVE := "ERR_QUEST_NOT_ACTIVE"
+const QUEST_NOT_DONE := "ERR_QUEST_NOT_DONE"
+const ALREADY_CLAIMED := "ERR_ALREADY_CLAIMED"
 
 const MESSAGES_KO := {
 	UNKNOWN_COMMAND: "알 수 없는 명령입니다",
@@ -34,6 +39,11 @@ const MESSAGES_KO := {
 	BUILDING_BUSY: "공사 또는 업그레이드가 진행 중입니다",
 	MAX_LEVEL: "최고 레벨입니다 (Lv.{max})",
 	NOTHING_TO_COLLECT: "받을 임대료가 없습니다",
+	FEATURE_LOCKED: "회사 등급 {grade}({grade_name})부터 가능합니다",
+	SAME_BUILDING: "같은 종류의 건물로는 재건축할 수 없습니다",
+	QUEST_NOT_ACTIVE: "진행 중인 퀘스트가 아닙니다",
+	QUEST_NOT_DONE: "아직 목표를 달성하지 못했습니다",
+	ALREADY_CLAIMED: "이미 받은 보상입니다",
 }
 
 
